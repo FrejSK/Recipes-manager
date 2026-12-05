@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { ApiError } from '../api';
 import { fileRef, validateDraft, type ImageRef, type RecipeDraft } from '../lib/draft';
 import { fromFormState, toFormState, type FormState } from '../lib/form-state';
+import { errorMessage } from '../lib/messages';
+import { compressForStorage } from '../lib/prepare-images';
 import ImageRefView from './ImageRefView';
 import IngredientsEditor from './IngredientsEditor';
 import StepsEditor from './StepsEditor';
@@ -36,8 +38,14 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
 
   const dropPhoto = () => set('photo', null);
 
-  const pickPhoto = (file: File | undefined) => {
-    if (file) set('photo', fileRef(file));
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      set('photo', fileRef(await compressForStorage(file, 'photo')));
+      setError(null);
+    } catch {
+      setError(errorMessage('image_unreadable'));
+    }
   };
 
   const toggleCategory = (id: string) =>
@@ -119,7 +127,7 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
             type="file"
             accept="image/*"
             onChange={(e) => {
-              pickPhoto(e.target.files?.[0]);
+              void pickPhoto(e.target.files?.[0]);
               e.target.value = '';
             }}
           />

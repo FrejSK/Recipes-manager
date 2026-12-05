@@ -1,0 +1,181 @@
+import type { Category } from '@recipes/core';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { emptyDraft } from '../../src/client/lib/draft';
+import { clearPendingDraft, peekPendingDraft, setPendingDraft } from '../../src/client/lib/draft-store';
+import { clearPendingImport, peekPendingImport, setPendingImport } from '../../src/client/lib/import-store';
+import AddPage from '../../src/client/pages/AddPage';
+import ImportPage from '../../src/client/pages/ImportPage';
+import { jsonResponse, mockFetch } from './helpers';
+
+// jsdom cannot decode images; the real tiling and sizing are covered in prepare-images.test.ts.
+vi.mock('../../src/client/lib/prepare-images', () => ({
+  prepareForExtract: vi.fn(async () => [{ mediaType: 'image/jpeg', data: 'AAAA' }]),
+  compressForStorage: vi.fn(async () => new Blob(['small'])),
+}));
+
+const cats: Category[] = [{ id: 'c1', name: 'Polievky', sortOrder: 0 }];
+const extracted = {
+  recipe: {
+    title: 'Guláš z AI',
+    servings: 4,
+    prepMinutes: null,
+    cookMinutes: null,
+    totalMinutes: null,
+    ingredientGroups: [],
+    steps: ['Varíme'],
+    categoryNames: ['Polievky'],
+  },
+  photoUrl: null,
+};
+
+beforeEach(() => {
+  clearPendingDraft();
+  clearPendingImport();
+});
+afterEach(() => vi.restoreAllMocks());
+
+function renderImport(strict = false) {
+  const tree = (
+    <MemoryRouter initialEntries={['/citam']}>
+      <Routes>
+        <Route path="/citam" element={<ImportPage />} />
+        <Route path="/novy" element={<p>Formulár</p>} />
+        <Route path="/pridat" element={<p>Pridať</p>} />
+      </Routes>
+    </MemoryRouter>
+  );
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
+}
+
+function renderAdd() {
+  return render(
+    <MemoryRouter initialEntries={['/pridat']}>
+      <Routes>
+        <Route path="/pridat" element={<AddPage />} />
+        <Route path="/citam" element={<p>Čítam</p>} />
+        <Route path="/novy" element={<p>Formulár</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const extractCalls = () =>
+  vi.mocked(fetch).mock.calls.filter(([u, init]) => u === '/api/extract' && init?.method === 'POST');
+
+it('imports text, builds the draft and opens the form', async () => {
+  mockFetch({
+    'GET /api/categories': () => jsonResponse(cats),
+    'POST /api/extract': () => jsonResponse(extracted),
+  });
+  setPendingImport({ kind: 'text', text: 'Guláš' });
+  renderImport();
+  expect(screen.getByText('Čítam recept…')).toBeInTheDocument();
+  expect(await screen.findByText('Formulár')).toBeInTheDocument();
+  const draft = peekPendingDraft();
+  expect(draft?.title).toBe('Guláš z AI');
+  expect(draft?.categoryIds).toEqual(['c1']);
+  expect(draft?.sourceText).toBe('Guláš');
+  expect(peekPendingImport()).toBeNull();
+  const body = JSON.parse(extractCalls()[0][1]!.body as string);
+  expect(body).toEqual({ kind: 'text', text: 'Guláš', categories: ['Polievky'] });
+});
+
+it('sends prepared images and stores compressed source files in the draft', async () => {
+  mockFetch({
+    'GET /api/categories': () => jsonResponse(cats),
+    'POST /api/extract': () => jsonResponse(extracted),
+  });
+  setPendingImport({ kind: 'images', files: [new File(['x'], 'a.png', { type: 'image/png' })] });
+  renderImport();
+  await screen.findByText('Formulár');
+  const draft = peekPendingDraft()!;
+  expect(draft.sourceImages).toHaveLength(1);
+  expect(draft.sourceImages[0].kind).toBe('file');
+  const body = JSON.parse(extractCalls()[0][1]!.body as string);
+  expect(body.images).toEqual([{ mediaType: 'image/jpeg', data: 'AAAA' }]);
+});
+
+it('shows the limit message on 429 and fills manually without a stale draft', async () => {
+  const user = userEvent.setup();
+  mockFetch({
+    'GET /api/categories': () => jsonResponse(cats),
+    'POST /api/extract': () => jsonResponse({ error: 'rate_limited' }, 429),
+  });
+  setPendingDraft({ ...emptyDraft(), title: 'Starý' });
+  setPendingImport({ kind: 'url', url: 'https://x.sk' });
+  renderImport();
+  expect(
+    await screen.findByText('Dnes si už načítal veľa receptov. Skús to zajtra alebo recept vyplň ručne.'),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Vyplniť ručne' }));
+  expect(await screen.findByText('Formulár')).toBeInTheDocument();
+  expect(peekPendingDraft()).toBeNull();
+  expect(peekPendingImport()).toBeNull();
+});
+
+it('sends exactly one extract request under StrictMode, and one more per retry', async () => {
+  const user = userEvent.setup();
+  let n = 0;
+  mockFetch({
+    'GET /api/categories': () => jsonResponse(cats),
+    'POST /api/extract': () => (++n === 1 ? jsonResponse({ error: 'ai_failed' }, 502) : jsonResponse(extracted)),
+  });
+  setPendingImport({ kind: 'text', text: 'Guláš' });
+  renderImport(true);
+  await screen.findByRole('alert');
+  expect(extractCalls()).toHaveLength(1);
+  await user.click(screen.getByRole('button', { name: 'Skúsiť znova' }));
+  expect(await screen.findByText('Formulár')).toBeInTheDocument();
+  expect(extractCalls()).toHaveLength(2);
+});
+
+it('redirects to the add page without a pending import', async () => {
+  renderImport();
+  expect(await screen.findByText('Pridať')).toBeInTheDocument();
+  expect(extractCalls()).toHaveLength(0);
+});
+
+it('AddPage hands trimmed text over to /citam', async () => {
+  const user = userEvent.setup();
+  renderAdd();
+  await user.click(screen.getByRole('button', { name: 'Vložiť text' }));
+  await user.type(screen.getByLabelText('Text receptu'), ' Palacinky ');
+  await user.click(screen.getByRole('button', { name: 'Načítať recept' }));
+  expect(await screen.findByText('Čítam')).toBeInTheDocument();
+  expect(peekPendingImport()).toEqual({ kind: 'text', text: 'Palacinky' });
+});
+
+it('AddPage adds https:// to a typed link', async () => {
+  const user = userEvent.setup();
+  renderAdd();
+  await user.click(screen.getByRole('button', { name: 'Vložiť odkaz' }));
+  await user.type(screen.getByLabelText('Odkaz'), 'www.recept.sk/gulas');
+  await user.click(screen.getByRole('button', { name: 'Načítať recept' }));
+  await screen.findByText('Čítam');
+  expect(peekPendingImport()).toEqual({ kind: 'url', url: 'https://www.recept.sk/gulas' });
+});
+
+it('AddPage passes picked images on', async () => {
+  const user = userEvent.setup();
+  renderAdd();
+  const file = new File(['x'], 'a.png', { type: 'image/png' });
+  await user.upload(screen.getByLabelText('Obrázky / screenshoty'), file);
+  await screen.findByText('Čítam');
+  expect(peekPendingImport()).toEqual({ kind: 'images', files: [file] });
+});
+
+it('AddPage "Vyplniť ručne" clears stale draft and import', async () => {
+  const user = userEvent.setup();
+  setPendingDraft({ ...emptyDraft(), title: 'Starý' });
+  setPendingImport({ kind: 'text', text: 'x' });
+  renderAdd();
+  await user.click(screen.getByRole('button', { name: 'Vyplniť ručne' }));
+  expect(await screen.findByText('Formulár')).toBeInTheDocument();
+  expect(peekPendingDraft()).toBeNull();
+  expect(peekPendingImport()).toBeNull();
+});

@@ -14,6 +14,9 @@ import type { FormGroup } from '../../src/client/lib/form-state';
 import RecipeEditorPage from '../../src/client/pages/RecipeEditorPage';
 import { jsonResponse, mockFetch } from './helpers';
 
+// jsdom cannot decode images; the real compression is covered in prepare-images.test.ts.
+vi.mock('../../src/client/lib/prepare-images', () => ({ compressForStorage: vi.fn(async (f: Blob) => f) }));
+
 const cats: Category[] = [
   { id: 'c1', name: 'Polievky', sortOrder: 0 },
   { id: 'c2', name: 'Hlavné jedlá', sortOrder: 1 },
