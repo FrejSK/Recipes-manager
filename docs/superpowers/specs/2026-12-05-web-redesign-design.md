@@ -88,3 +88,29 @@ ukáže, že niektorá dvojica nespĺňa ciele.
   malý rozsah, žiadna nová závislosť, tmavý režim zadarmo cez premenné.
 - Tailwind alebo knižnica komponentov: väčšia zmena nástrojov a markupu pre
   malú aplikáciu, zamietnuté.
+
+## Zmena 2026-12-05: kategórie bez samostatnej stránky
+
+Vývojárovi sa nepáči samostatná stránka len na kategórie. Rozhodnuté:
+kategórie sa spravujú tam, kde sa používajú, a záložka Kategórie zmizne
+(v hornej aj spodnej lište). Adresa `/kategorie` presmeruje na zoznam
+receptov. API kategórií sa nemení.
+
+- **Zoznam receptov, rad filtrov:** za štítkami kategórií je štítok
+  „+ Nová“. Klik ho zmení na malé pole (Enter uloží, Esc zruší). Na konci
+  radu je textové tlačidlo „Upraviť“, ktoré prepne štítky do režimu úprav:
+  každý štítok má tlačidlá „Premenovať {názov}“ (ceruzka) a „Zmazať
+  {názov}“ (krížik) a tlačidlo sa zmení na „Hotovo“. Premenovanie prebieha
+  priamo v štítku. Zmazanie sa potvrdzuje rovnakou otázkou ako doteraz
+  („Zmazať kategóriu „…“? Recepty v nej ostanú.“). V režime úprav sa
+  nefiltruje; ak sa zmaže práve vybraná kategória, filter sa vráti na
+  „Všetko“.
+- **Formulár receptu, výber kategórií:** za štítkami je „+ Nová
+  kategória“. Klik ho zmení na pole; uložená kategória sa pridá do zoznamu
+  a hneď sa vyberie pre tento recept.
+- Texty chýb ostávajú („Kategóriu sa nepodarilo uložiť.“, „Kategóriu sa
+  nepodarilo zmazať.“, „Kategórie sa nepodarilo načítať.“), zobrazené pri
+  danom rade štítkov ako `role="alert"`. Názov sa oreže, prázdny sa
+  neuloží, najviac 50 znakov.
+- Všetko ovládateľné klávesnicou, dotykové ciele aspoň 44 px, na mobile sa
+  štítky zalamujú.
