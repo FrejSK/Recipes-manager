@@ -2,9 +2,12 @@ import { Hono } from 'hono';
 
 import type { AppDeps, AppEnv } from './env';
 import { apiError } from './http';
-import { csrf } from './middleware';
+import { csrf, loadSession } from './middleware';
 
-export function createApp(overrides: Partial<AppDeps> = {}): Hono<AppEnv> {
+export function createApp(
+  overrides: Partial<AppDeps> = {},
+  register?: (app: Hono<AppEnv>) => void,
+): Hono<AppEnv> {
   const deps: AppDeps = {
     now: () => new Date(),
     fetch: (...args) => fetch(...args),
@@ -17,8 +20,11 @@ export function createApp(overrides: Partial<AppDeps> = {}): Hono<AppEnv> {
     await next();
   });
   app.use('/api/*', csrf);
+  app.use('/api/*', loadSession);
 
   app.get('/api/health', (c) => c.json({ ok: true }));
+
+  register?.(app);
 
   app.all('/api/*', (c) => apiError(c, 'not_found', 404));
   app.onError((err, c) => {

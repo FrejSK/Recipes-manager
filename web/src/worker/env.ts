@@ -1,3 +1,5 @@
+import type { UserRow } from './users-repo';
+
 export type Env = {
   DB: D1Database;
   IMAGES: KVNamespace;
@@ -14,8 +16,7 @@ export type AppDeps = {
   fetch: typeof fetch;
 };
 
-// Ďalšie úlohy pridajú `user` a `sessionHash`.
 export type AppEnv = {
   Bindings: Env;
-  Variables: { deps: AppDeps };
+  Variables: { deps: AppDeps; user: UserRow; sessionHash: string };
 };
