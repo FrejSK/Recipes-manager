@@ -1,4 +1,5 @@
 import type { Me, UserStatus } from '../shared/api-types';
+import { seedDefaultCategories } from './categories-repo';
 import { normalizeEmail } from './crypto';
 
 export type UserRow = {
@@ -101,6 +102,16 @@ export async function updateUser(
     .prepare(`UPDATE users SET ${sets} WHERE id = ?`)
     .bind(...keys.map((k) => patch[k] ?? null), id)
     .run();
+}
+
+/** Approves a user; default categories are seeded only on the first approval. */
+export async function approveUser(db: D1Database, user: UserRow, now: Date): Promise<void> {
+  const firstApproval = user.approvedAt === null;
+  await updateUser(db, user.id, {
+    status: 'approved',
+    approvedAt: user.approvedAt ?? now.toISOString(),
+  });
+  if (firstApproval) await seedDefaultCategories(db, user.id);
 }
 
 /** Admin = e-mail equals ADMIN_EMAIL AND Google is linked. */
