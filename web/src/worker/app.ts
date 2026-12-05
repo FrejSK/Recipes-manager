@@ -6,6 +6,7 @@ import { csrf, loadSession } from './middleware';
 import { registerAccountRoutes } from './routes/account';
 import { registerAdminRoutes } from './routes/admin';
 import { registerAuthRoutes } from './routes/auth';
+import { registerCategoryRoutes } from './routes/categories';
 import { registerGoogleRoutes } from './routes/google';
 
 export function createApp(
@@ -32,6 +33,7 @@ export function createApp(
   registerGoogleRoutes(app);
   registerAccountRoutes(app);
   registerAdminRoutes(app);
+  registerCategoryRoutes(app);
   register?.(app);
 
   app.all('/api/*', (c) => apiError(c, 'not_found', 404));
