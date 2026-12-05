@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { AppRoutes } from '../../src/client/App';
+import { redirects } from '../../src/client/api';
 import { AuthProvider } from '../../src/client/auth';
 import { baseMe, jsonResponse, mockFetch } from './helpers';
 
@@ -56,6 +57,7 @@ it('changes the password with the current one and refreshes me', async () => {
 });
 
 it('maps API error codes to Slovak messages', async () => {
+  const toLogin = vi.spyOn(redirects, 'toLogin').mockImplementation(() => {});
   mockFetch({
     'GET /api/me': () => jsonResponse(baseMe),
     'POST /api/account/password': () => jsonResponse({ error: 'invalid_credentials' }, 401),
@@ -66,6 +68,7 @@ it('maps API error codes to Slovak messages', async () => {
   await user.type(screen.getByLabelText('Nové heslo'), 'nove-heslo-1');
   await user.click(screen.getByRole('button', { name: 'Zmeniť heslo' }));
   expect(await screen.findByText('Aktuálne heslo nie je správne.')).toBeInTheDocument();
+  expect(toLogin).not.toHaveBeenCalled();
 });
 
 it('logout button signs out', async () => {

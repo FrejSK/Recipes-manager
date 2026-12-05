@@ -12,12 +12,14 @@ export default function CategoriesPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setCats(await api<Category[]>('/api/categories'));
+      setLoadFailed(false);
     } catch {
-      // keep the previous list
+      setLoadFailed(true);
     }
   }, []);
 
@@ -75,7 +77,12 @@ export default function CategoriesPage() {
           {error}
         </p>
       )}
-      <ul className="category-list">
+      {loadFailed ? (
+        <p className="error" role="alert">
+          Kategórie sa nepodarilo načítať.
+        </p>
+      ) : (
+        <ul className="category-list">
         {cats.map((c) =>
           editId === c.id ? (
             <li key={c.id}>
@@ -112,7 +119,8 @@ export default function CategoriesPage() {
             </li>
           ),
         )}
-      </ul>
+        </ul>
+      )}
     </main>
   );
 }

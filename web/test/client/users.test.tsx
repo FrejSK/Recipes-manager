@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -27,8 +27,12 @@ function renderUsers() {
   );
 }
 
+const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
 afterEach(() => {
   vi.restoreAllMocks();
+  if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+  else delete (navigator as unknown as Record<string, unknown>).clipboard;
 });
 
 const baseUsers = [
@@ -119,4 +123,25 @@ it('non-admin is redirected away', async () => {
   renderUsers();
   expect(await screen.findByRole('link', { name: 'Kategórie' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: /Schválení/ })).toBeNull();
+});
+
+it('shows a load error when reloading the list fails and clears it after a successful reload', async () => {
+  let listFails = false;
+  mockFetch({
+    'GET /api/me': () => jsonResponse(admin),
+    'GET /api/admin/users': () => (listFails ? jsonResponse({ error: 'internal' }, 500) : jsonResponse(baseUsers)),
+    'POST /api/admin/users/p1/approve': () => jsonResponse(baseUsers[0]),
+    'POST /api/admin/users/p2/reject': () => jsonResponse(baseUsers[1]),
+  });
+  const user = userEvent.setup();
+  renderUsers();
+  const p1 = (await screen.findByText('Petra', { selector: 'strong' })).closest('li')!;
+  listFails = true;
+  await user.click(within(p1).getByRole('button', { name: 'Schváliť' }));
+  expect(await screen.findByText('Používateľov sa nepodarilo načítať.')).toBeInTheDocument();
+  expect(screen.queryByText('Akciu sa nepodarilo vykonať.')).toBeNull();
+  listFails = false;
+  const p2 = screen.getByText('Gabo', { selector: 'strong' }).closest('li')!;
+  await user.click(within(p2).getByRole('button', { name: 'Zamietnuť' }));
+  await waitFor(() => expect(screen.queryByText('Používateľov sa nepodarilo načítať.')).toBeNull());
 });

@@ -11,12 +11,14 @@ export default function UsersPage() {
   const { me, refresh } = useMe();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setUsers(await api<AdminUser[]>('/api/admin/users'));
+      setLoadFailed(false);
     } catch {
-      setError(ACTION_ERROR);
+      setLoadFailed(true);
     }
   }, []);
 
@@ -57,6 +59,11 @@ export default function UsersPage() {
       {error && (
         <p className="error" role="alert">
           {error}
+        </p>
+      )}
+      {loadFailed && (
+        <p className="error" role="alert">
+          Používateľov sa nepodarilo načítať.
         </p>
       )}
       {sections.map(

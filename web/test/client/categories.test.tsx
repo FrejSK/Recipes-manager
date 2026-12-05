@@ -117,3 +117,13 @@ it('shows an error when saving fails', async () => {
   await user.click(screen.getByRole('button', { name: 'Pridať' }));
   expect(await screen.findByText('Kategóriu sa nepodarilo uložiť.')).toBeInTheDocument();
 });
+
+it('shows a load error instead of an empty list when GET fails', async () => {
+  mockFetch({
+    'GET /api/me': () => jsonResponse(baseMe),
+    'GET /api/categories': () => jsonResponse({ error: 'internal' }, 500),
+  });
+  renderCategories();
+  expect(await screen.findByText('Kategórie sa nepodarilo načítať.')).toBeInTheDocument();
+  expect(screen.queryByRole('list')).toBeNull();
+});
