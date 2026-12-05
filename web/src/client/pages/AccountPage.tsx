@@ -2,6 +2,13 @@ import { useState, type FormEvent } from 'react';
 
 import { api, ApiError } from '../api';
 import { useMe } from '../auth';
+import { readTheme, setTheme, type ThemeChoice } from '../lib/theme';
+
+const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
+  { value: 'auto', label: 'Automaticky' },
+  { value: 'light', label: 'Svetlý' },
+  { value: 'dark', label: 'Tmavý' },
+];
 
 const ERROR_TEXTS: Record<string, string> = {
   invalid_credentials: 'Aktuálne heslo nie je správne.',
@@ -16,6 +23,7 @@ export default function AccountPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [theme, setThemeState] = useState<ThemeChoice>(readTheme);
 
   if (!me) return null;
   const { hasPassword } = me;
@@ -45,6 +53,26 @@ export default function AccountPage() {
   return (
     <div className="page">
       <h1>Účet</h1>
+      <fieldset className="theme-switch">
+        <legend>Vzhľad</legend>
+        <div className="theme-options">
+          {THEME_OPTIONS.map((option) => (
+            <label key={option.value} className="theme-option">
+              <input
+                type="radio"
+                name="theme"
+                value={option.value}
+                checked={theme === option.value}
+                onChange={() => {
+                  setThemeState(option.value);
+                  setTheme(option.value);
+                }}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="card account-card">
         <p>
           <strong>{me.name}</strong>

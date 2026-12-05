@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -123,4 +123,21 @@ it('reset page: success posts token and password, then goes home', async () => {
   await user.click(screen.getByRole('button', { name: 'Nastaviť heslo' }));
   expect(await screen.findByRole('link', { name: 'Účet' })).toBeInTheDocument();
   expect(body).toEqual({ token: 'tok123', password: 'heslo-jedna' });
+});
+
+it('theme control: Tmavý sets data-theme and storage, Automaticky clears them', async () => {
+  localStorage.clear();
+  mockFetch({ 'GET /api/me': () => jsonResponse(baseMe) });
+  const user = userEvent.setup();
+  renderAt('/ucet');
+  const group = await screen.findByRole('group', { name: 'Vzhľad' });
+  expect(within(group).getByRole('radio', { name: 'Automaticky' })).toBeChecked();
+  await user.click(within(group).getByRole('radio', { name: 'Tmavý' }));
+  expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  expect(localStorage.getItem('recepty-theme')).toBe('dark');
+  await user.click(within(group).getByRole('radio', { name: 'Svetlý' }));
+  expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+  await user.click(within(group).getByRole('radio', { name: 'Automaticky' }));
+  expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+  expect(localStorage.getItem('recepty-theme')).toBeNull();
 });

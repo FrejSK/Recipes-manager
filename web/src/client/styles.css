@@ -1,6 +1,7 @@
 /*
  * Recepty – warm, minimal, mobile-first.
- * Colours live in custom properties: light in :root, dark under prefers-color-scheme.
+ * Colours live in custom properties as light-dark(light, dark) pairs; :root[data-theme] forces one side,
+ * otherwise color-scheme follows the device (prefers-color-scheme).
  * Every text/background and control-border pair is checked for WCAG AA (text 4.5:1, borders 3:1).
  * Breakpoints: < 380 px (narrow phone), 640 px (tablet/desktop: top-bar navigation).
  */
@@ -10,22 +11,25 @@
 :root {
   color-scheme: light dark;
 
-  --bg: #faf8f5;
-  --surface: #ffffff;
-  --surface-2: #f3efea;
-  --text: #1c1917;
-  --text-2: #57534e;
-  --text-3: #6b645e;
-  --border: #e7e5e4;
-  --border-strong: #8a837d;
-  --accent: #9a3412;
-  --accent-hover: #7c2d12;
-  --on-accent: #ffffff;
-  --accent-text: #9a3412;
-  --accent-soft: #fbede5;
-  --danger: #b42318;
-  --success: #166534;
-  --shadow: 0 1px 2px rgb(28 25 23 / 0.05), 0 2px 8px rgb(28 25 23 / 0.04);
+  --bg: light-dark(#faf8f5, #1c1917);
+  --surface: light-dark(#ffffff, #262220);
+  --surface-2: light-dark(#f3efea, #2f2a27);
+  --text: light-dark(#1c1917, #f5f5f4);
+  --text-2: light-dark(#57534e, #d6d3d1);
+  --text-3: light-dark(#6b645e, #a8a29e);
+  --border: light-dark(#e7e5e4, #3a3431);
+  --border-strong: light-dark(#8a837d, #827a75);
+  --accent: light-dark(#9a3412, #f08a5d);
+  --accent-hover: light-dark(#7c2d12, #f5a37e);
+  --on-accent: light-dark(#ffffff, #1c1917);
+  --accent-text: light-dark(#9a3412, #f5a37e);
+  --accent-soft: light-dark(#fbede5, #3b2419);
+  --danger: light-dark(#b42318, #f87171);
+  --success: light-dark(#166534, #4ade80);
+  /* light-dark() only takes colours, so the shadow is built from two colour tokens (transparent in dark = none) */
+  --shadow-1: light-dark(rgb(28 25 23 / 0.05), transparent);
+  --shadow-2: light-dark(rgb(28 25 23 / 0.04), transparent);
+  --shadow: 0 1px 2px var(--shadow-1), 0 2px 8px var(--shadow-2);
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-serif: ui-serif, Georgia, 'Times New Roman', serif;
@@ -36,25 +40,12 @@
   --tabbar-space: calc(84px + env(safe-area-inset-bottom));
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c1917;
-    --surface: #262220;
-    --surface-2: #2f2a27;
-    --text: #f5f5f4;
-    --text-2: #d6d3d1;
-    --text-3: #a8a29e;
-    --border: #3a3431;
-    --border-strong: #827a75;
-    --accent: #f08a5d;
-    --accent-hover: #f5a37e;
-    --on-accent: #1c1917;
-    --accent-text: #f5a37e;
-    --accent-soft: #3b2419;
-    --danger: #f87171;
-    --success: #4ade80;
-    --shadow: none;
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 /* ---------- Base ---------- */
@@ -1004,6 +995,68 @@ button.add-card:hover {
 
 .account-card p {
   margin: 0;
+}
+
+/* ---------- Theme switch (segmented radios) ---------- */
+
+.theme-switch {
+  border: 0;
+  margin: 0 0 8px;
+  padding: 0;
+  min-width: 0;
+}
+
+.theme-switch legend {
+  padding: 0;
+  margin: 0 0 0.6em;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.theme-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  min-width: 44px;
+  padding: 0 16px;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.theme-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.theme-option:has(input:checked) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+}
+
+.theme-option:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .login-page,
