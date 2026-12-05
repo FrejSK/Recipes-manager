@@ -1,0 +1,29 @@
+name = "recepty-web"
+main = "src/worker/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[vars]
+# E-mail správcu; práva admina má iba účet s týmto e-mailom a pripojeným Google
+ADMIN_EMAIL = ""
+USER_DAILY_EXTRACT_LIMIT = "20"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "recepty-web"
+# PLACEHOLDER: skutočné id z `npx.cmd wrangler d1 create recepty-web` (postup: web/README.md, krok K1)
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "IMAGES"
+# PLACEHOLDER: skutočné id z `npx.cmd wrangler kv namespace create IMAGES` (postup: web/README.md, krok K1)
+id = "00000000000000000000000000000000"
+
+[[services]]
+binding = "EXTRACT"
+service = "recepty-extract"

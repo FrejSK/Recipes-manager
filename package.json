@@ -1,7 +1,7 @@
 {
   "name": "recipes-manager",
   "private": true,
-  "workspaces": ["core", "server", "app"],
+  "workspaces": ["core", "server", "app", "web"],
   "scripts": {
     "test": "npm run test --workspaces --if-present"
   }

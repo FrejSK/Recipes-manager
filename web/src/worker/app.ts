@@ -1,0 +1,27 @@
+import { Hono } from 'hono';
+
+import type { AppDeps, AppEnv } from './env';
+import { apiError } from './http';
+import { csrf } from './middleware';
+
+export function createApp(overrides: Partial<AppDeps> = {}): Hono<AppEnv> {
+  const deps: AppDeps = {
+    now: () => new Date(),
+    fetch: (...args) => fetch(...args),
+    ...overrides,
+  };
+  const app = new Hono<AppEnv>();
+
+  app.use('*', async (c, next) => {
+    c.set('deps', deps);
+    await next();
+  });
+  app.use('/api/*', csrf);
+
+  app.get('/api/health', (c) => c.json({ ok: true }));
+
+  app.all('/api/*', (c) => apiError(c, 'not_found', 404));
+  app.onError((_err, c) => c.json({ error: 'internal' }, 500));
+
+  return app;
+}
