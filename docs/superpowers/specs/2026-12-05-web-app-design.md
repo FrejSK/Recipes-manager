@@ -55,7 +55,11 @@ recepty má len v telefóne a s webom sa nijako neprepája.
   - KV: **1 GB** spolu, **1 000 zápisov a 1 000 zmazaní denne** na celý účet,
     jedna hodnota najviac 25 MB.
   - D1: 5 GB, 5 miliónov čítaní a 100 000 zápisov denne.
-- AI kľúč (Gemini) zostáva iba na existujúcom serveri `recepty-extract`.
+- **Web je samostatná aplikácia** (zmena 2026-12-05): po nasadení jedného
+  Workera `recepty-web` funguje všetko vrátane importu cez AI. Nezávisí od
+  služby `recepty-extract`, ktorú vývojár z Cloudflare zmazal. AI kľúč
+  (Gemini) je tajná hodnota Workera `recepty-web` a nikdy sa nedostane do
+  prehliadača. Mobilná aplikácia sa tým nerieši.
 - Rozhranie je v slovenčine. Web musí fungovať na počítači aj v prehliadači
   v mobile.
 - Vývojár pracuje na Windowse a pozná Javu. Plán má obsahovať krátke
@@ -102,23 +106,23 @@ KV.**
 │  /api/auth/*   registrácia, prihlásenie, Google OAuth, odhlásenie│
 │  /api/admin/*  používatelia: schváliť, zamietnuť, blokovať, reset│
 │  /api/recipes, /api/categories, /api/images/:id                  │
-│  /api/extract  limit na používateľa → service binding            │
+│  /api/extract  limity → stiahnutie stránky / JSON-LD → Gemini    │
 │  D1: používatelia, sessions, recepty, kategórie, počítadlá       │
 │  KV: obrázky                                                     │
 └───────────────┬──────────────────────────────────────────────────┘
-                │ service binding (+ APP_TOKEN)
-┌───────────────▼──── Worker `recepty-extract` (server/, bez zmeny) ┐
-│  POST /extract → Gemini                                           │
-└───────────────────────────────────────────────────────────────────┘
+                │ HTTPS (GEMINI_API_KEY)
+                ▼
+           Gemini API
 ```
 
 - **Nový priečinok `web/`** ako ďalší npm workspace vedľa `core`, `server`
   a `app`. Obsahuje frontend (React + Vite) aj Worker s API. Nasadzuje sa ako
   jeden Worker so statickými súbormi.
-- **Import cez AI** volá existujúci `recepty-extract` cez *service binding*
-  (priame volanie medzi Workermi, zadarmo). Import tak beží v samostatnej
-  požiadavke s vlastným limitom CPU. `recepty-extract` sa nemení, web posiela
-  rovnaký `Authorization: Bearer <APP_TOKEN>` ako mobil.
+- **Import cez AI** beží priamo vo Workeri `recepty-web`. Logika
+  rozpoznávania (volanie Gemini s opakovaním a záložným modelom, stiahnutie
+  stránky, JSON-LD, čistenie HTML, prompt) sa **skopíruje** zo `server/src`
+  do `web/src/worker/extract/` aj s testami. Web tak nezávisí od `server/`.
+  Daň: kód je v repozitári dvakrát (`server/` zostáva bez zmeny).
 
 ## Používatelia a prihlasovanie
 
@@ -249,13 +253,13 @@ Používatelia
   formulárom na kontrolu pred uložením. Pri obrázkoch sú originály viditeľné
   vedľa formulára.
 - `/api/extract` skontroluje **denný limit na používateľa** (premenná
-  `USER_DAILY_EXTRACT_LIMIT`, predvolene 20; počítadlo v D1) a pošle
-  požiadavku cez service binding do `recepty-extract`. Odpovede a chyby
-  (`not_a_recipe`, `url_unreadable`, `rate_limited`…) sa zobrazia ľudsky ako
-  v mobile (`app/src/import/messages.ts` slúži ako vzor textov).
-- **Spoločný denný limit:** `recepty-extract` má celkový limit `DAILY_LIMIT`
-  (dnes 50), ktorý sa delí s mamou v mobile. Plán má upozorniť, že ho treba
-  zvýšiť (napr. na 200) a že bezplatný plán Gemini má vlastný denný limit.
+  `USER_DAILY_EXTRACT_LIMIT`, predvolene 20; počítadlo v D1) a **celkový
+  denný strop pre celý web** (premenná `TOTAL_DAILY_EXTRACT_LIMIT`,
+  predvolene 100; počítadlo v D1, nie v KV, aby nemíňal zápisy do KV). Potom
+  recept rozpozná sám (Gemini). Odpovede a chyby (`not_a_recipe`,
+  `url_unreadable`, `rate_limited`…) sa zobrazia ľudsky ako v mobile.
+- Bezplatný plán Gemini má vlastný denný limit; pri jeho vyčerpaní import
+  skončí chybou `ai_failed`.
 
 ## Obrazovky
 
@@ -281,11 +285,11 @@ v stĺpci rozumnej šírky.
 ## Nasadenie a nastavenia
 
 - `web/wrangler.toml`: Worker `recepty-web`, statické súbory, D1, KV,
-  service binding na `recepty-extract`, premenné `ADMIN_EMAIL`
-  a `USER_DAILY_EXTRACT_LIMIT`.
+  premenné `ADMIN_EMAIL`, `USER_DAILY_EXTRACT_LIMIT`,
+  `TOTAL_DAILY_EXTRACT_LIMIT`, `GEMINI_MODEL` a `GEMINI_FALLBACK_MODEL`
+  (rovnaké predvolené hodnoty ako mal `server/`). Žiadny service binding.
 - Tajné hodnoty (`wrangler secret put`): `GOOGLE_CLIENT_ID`,
-  `GOOGLE_CLIENT_SECRET`, `EXTRACT_APP_TOKEN` (rovnaký ako `APP_TOKEN`
-  v `recepty-extract`).
+  `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`.
 - Schéma D1 cez migrácie Wrangler (`migrations/`).
 - `web/README.md` po slovensky v štýle `server/README.md`: lokálny vývoj,
   prvé nasadenie, nastavenie Google, zmena admina.
@@ -296,10 +300,11 @@ v stĺpci rozumnej šírky.
    `wrangler.toml`).
 2. Google Cloud: projekt, consent screen, OAuth klient typu Web application,
    návratové adresy, publikovať.
-3. Nastaviť tajné hodnoty a nasadiť.
+3. Nastaviť tajné hodnoty (vrátane `GEMINI_API_KEY` z Google AI Studio)
+   a nasadiť.
 4. Prihlásiť sa **cez Google** účtom z `ADMIN_EMAIL`, pozvať prvých ľudí
    a schváliť ich.
-5. Zvážiť zvýšenie `DAILY_LIMIT` v `recepty-extract`.
+5. Podľa počtu ľudí upraviť `TOTAL_DAILY_EXTRACT_LIMIT`.
 
 ## Rozhodnutia navrhovateľa (na kontrolu)
 
