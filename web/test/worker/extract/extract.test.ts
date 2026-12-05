@@ -176,8 +176,8 @@ describe('createGeminiAI', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('uses gemini-3.6-flash by default, with gemini-3.8-flash as the fallback', () => {
-    expect(DEFAULT_MODEL).toBe('gemini-3.6-flash');
+  it('uses gemini-3.5-flash-lite by default, with gemini-3.8-flash as the fallback', () => {
+    expect(DEFAULT_MODEL).toBe('gemini-3.5-flash-lite');
     expect(DEFAULT_FALLBACK_MODEL).toBe('gemini-3.8-flash');
   });
 

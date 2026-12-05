@@ -15,7 +15,7 @@ export interface RecipeAI {
 }
 
 /** Overridable without code changes through the GEMINI_MODEL var in wrangler.toml. */
-export const DEFAULT_MODEL = 'gemini-3.6-flash';
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 /** Tried once after the primary model failed twice with a transient error; GEMINI_FALLBACK_MODEL, "" disables it. */
 export const DEFAULT_FALLBACK_MODEL = 'gemini-3.8-flash';

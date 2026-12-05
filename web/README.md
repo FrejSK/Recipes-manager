@@ -128,6 +128,10 @@ ak sa vyčerpá, import skončí chybou a pomôže až ďalší deň.
 
 Model sa volí premennými `GEMINI_MODEL` a `GEMINI_FALLBACK_MODEL` (záložný model
 pri preťažení hlavného; prázdny reťazec `""` = bez záložného modelu).
+Predvolený je `gemini-3.5-flash-lite`: v bezplatnom pláne má 500 požiadaviek za
+deň (stav v AI Studio 2026-12-05; aktuálne čísla pre svoj projekt nájdeš na
+https://aistudio.google.com/rate-limit). `TOTAL_DAILY_EXTRACT_LIMIT` drž pod
+týmto číslom.
 
 ### K5: Čas CPU pri hesle (zmeraj hneď po prvom nasadení)
 
