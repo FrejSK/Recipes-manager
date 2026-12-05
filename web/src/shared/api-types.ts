@@ -21,4 +21,4 @@ export type RecipePayload = Omit<RecipeInput, 'photo' | 'sourceImages'> & {
 export type ApiErrorCode =
   | 'unauthorized' | 'forbidden' | 'not_found' | 'bad_request' | 'email_taken'
   | 'invalid_credentials' | 'too_many_attempts' | 'weak_password' | 'invalid_token'
-  | 'cannot_change_self' | 'invalid_transition' | 'image_too_large' | ExtractErrorCode;
+  | 'cannot_change_self' | 'invalid_transition' | 'image_too_large' | 'internal' | ExtractErrorCode;

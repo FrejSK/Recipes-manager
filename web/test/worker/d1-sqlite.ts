@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 
 type Bind = unknown;
+type D1Result<T> = { results: T[]; success: true; meta: { changes: number; last_row_id: number } };
 
 class Stmt {
   constructor(
@@ -13,20 +14,33 @@ class Stmt {
     return new Stmt(this.raw, this.sql, args.map((a) => (a === undefined ? null : a)));
   }
 
+  /** Synchrónne vykonanie; SELECT vráti riadky, zápis meta.changes (ako D1). */
+  execSync<T = Record<string, unknown>>(): D1Result<T> {
+    const st = this.raw.prepare(this.sql);
+    const args = this.args as never[];
+    if (st.reader) {
+      return { results: st.all(...args) as T[], success: true, meta: { changes: 0, last_row_id: 0 } };
+    }
+    const info = st.run(...args);
+    return {
+      results: [],
+      success: true,
+      meta: { changes: info.changes, last_row_id: Number(info.lastInsertRowid) },
+    };
+  }
+
   async first<T = Record<string, unknown>>(col?: string): Promise<T | null> {
     const row = this.raw.prepare(this.sql).get(...(this.args as never[])) as Record<string, unknown> | undefined;
     if (!row) return null;
     return (col ? row[col] : row) as T;
   }
 
-  async all<T = Record<string, unknown>>(): Promise<{ results: T[]; success: true; meta: { changes: number } }> {
-    const results = this.raw.prepare(this.sql).all(...(this.args as never[])) as T[];
-    return { results, success: true, meta: { changes: 0 } };
+  async all<T = Record<string, unknown>>(): Promise<D1Result<T>> {
+    return this.execSync<T>();
   }
 
-  async run(): Promise<{ success: true; meta: { changes: number } }> {
-    const info = this.raw.prepare(this.sql).run(...(this.args as never[]));
-    return { success: true, meta: { changes: info.changes } };
+  async run(): Promise<D1Result<never>> {
+    return this.execSync<never>();
   }
 }
 
@@ -36,17 +50,9 @@ export function createD1(): D1Database {
   raw.pragma('foreign_keys = ON');
   const db = {
     prepare: (sql: string) => new Stmt(raw, sql),
+    // Žiadne await medzi BEGIN a COMMIT, takže súbežné požiadavky sa neprekladajú.
     async batch(stmts: Stmt[]) {
-      raw.exec('BEGIN');
-      try {
-        const out = [];
-        for (const s of stmts) out.push(await s.run());
-        raw.exec('COMMIT');
-        return out;
-      } catch (e) {
-        raw.exec('ROLLBACK');
-        throw e;
-      }
+      return raw.transaction(() => stmts.map((s) => s.execSync()))();
     },
     exec(sql: string) {
       raw.exec(sql);

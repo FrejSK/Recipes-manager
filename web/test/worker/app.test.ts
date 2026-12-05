@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/worker/app';
 import { call } from './helpers';
@@ -24,6 +24,23 @@ describe('app', () => {
     const res = await call(createApp(), env, 'POST', '/api/health', { csrf: false });
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'forbidden' });
+  });
+
+  it('neošetrená chyba → 500 {error:"internal"} a zaloguje sa', async () => {
+    const { env } = makeEnv();
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // csrf číta hlavičky POST požiadavky; getter ich zámerne rozbije.
+    const req = new Request('http://localhost/api/health', { method: 'POST' });
+    Object.defineProperty(req, 'headers', {
+      get() {
+        throw new Error('boom');
+      },
+    });
+    const res = await createApp().fetch(req, env);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'internal' });
+    expect(spy).toHaveBeenCalledOnce();
+    spy.mockRestore();
   });
 
   it('POST s X-Requested-With prejde csrf', async () => {

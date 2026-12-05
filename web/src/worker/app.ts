@@ -21,7 +21,10 @@ export function createApp(overrides: Partial<AppDeps> = {}): Hono<AppEnv> {
   app.get('/api/health', (c) => c.json({ ok: true }));
 
   app.all('/api/*', (c) => apiError(c, 'not_found', 404));
-  app.onError((_err, c) => c.json({ error: 'internal' }, 500));
+  app.onError((err, c) => {
+    console.error(err);
+    return apiError(c, 'internal', 500);
+  });
 
   return app;
 }
