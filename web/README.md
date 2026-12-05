@@ -3,9 +3,10 @@
 Webová verzia správcu receptov: React aplikácia (Vite) a jeden Cloudflare Worker
 `recepty-web` (Hono), ktorý servíruje statické súbory a API na `/api/*`.
 Pre Java vývojára: Worker je niečo ako serverless REST služba, D1 je SQLite
-ako služba (účty, sessions, recepty, kategórie), KV je distribuovaná mapa
-(fotky receptov) a service binding `EXTRACT` je priame volanie služby
-`recepty-extract` (pozri `server/README.md`) bez verejného internetu.
+ako služba (účty, sessions, recepty, kategórie, denné počítadlá importov) a KV
+je distribuovaná mapa (fotky receptov). AI rozpoznávanie receptov robí Worker
+sám cez Gemini API od Google; web nezávisí od `server/` ani od služby
+`recepty-extract`.
 
 Všetko beží na bezplatnom pláne Cloudflare bez platobnej karty (žiadne R2,
 žiadny Workers Paid). Všetky príkazy sa spúšťajú z koreňa repozitára s
@@ -24,8 +25,17 @@ spustil `npm.ps1`/`npx.ps1`, ktoré predvolené nastavenie Windows blokuje).
 
 - Node.js (pozri `INSTALLED.md` v koreni repozitára) a `npm.cmd install` v koreni.
 - Bezplatný účet na Cloudflare.
-- Nasadený (alebo lokálne bežiaci) `recepty-extract` z `server/`, ak chceš AI import.
 - Google účet pre OAuth klienta (krok K2) a pre prihlásenie správcu.
+- API kľúč pre Gemini z Google AI Studio (https://aistudio.google.com/apikey).
+  Stačí bezplatný plán; má vlastný denný limit požiadaviek.
+
+  Ochrana údajov: pre používateľov v EHP (teda aj na Slovensku), vo
+  Švajčiarsku a v Spojenom kráľovstve platia podmienky Google pre platené
+  služby, aj keď používaš Google AI Studio a bezplatný limit. Google podľa nich
+  nepoužíva odoslané výzvy ani odpovede (texty, odkazy a screenshoty receptov)
+  na zlepšovanie svojich produktov. Mimo týchto oblastí môže Google obsah
+  z bezplatného plánu použiť na zlepšovanie produktov a môžu ho čítať aj
+  ľudskí posudzovatelia. Podmienky: https://ai.google.dev/gemini-api/terms.
 
 ## Lokálny vývoj
 
@@ -35,11 +45,11 @@ spustil `npm.ps1`/`npx.ps1`, ktoré predvolené nastavenie Windows blokuje).
    Copy-Item web\.dev.vars.example web\.dev.vars
    ```
 
-   Doplň `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` a `EXTRACT_APP_TOKEN`
-   (rovnaký ako `APP_TOKEN` v `server/.dev.vars`). Pre lokálnu skúšku môžeš
-   do `.dev.vars` pridať aj `ADMIN_EMAIL=tvoj@gmail.com`, ktorý prebije hodnotu
-   z `wrangler.toml`. Bez skutočných Google kľúčov funguje registrácia a
-   prihlásenie heslom, nefunguje prihlásenie cez Google.
+   Doplň `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` a `GEMINI_API_KEY`.
+   Pre lokálnu skúšku môžeš do `.dev.vars` pridať aj
+   `ADMIN_EMAIL=tvoj@gmail.com`, ktorý prebije hodnotu z `wrangler.toml`.
+   Bez skutočných Google kľúčov funguje registrácia a prihlásenie heslom,
+   nefunguje prihlásenie cez Google.
 
 2. Vytvor lokálnu databázu (použije sa lokálna D1 v `web/.wrangler/`):
 
@@ -54,23 +64,25 @@ spustil `npm.ps1`/`npx.ps1`, ktoré predvolené nastavenie Windows blokuje).
    ```
 
    Aplikácia beží na `http://localhost:5173` (Vite spolu s Workerom, lokálnou D1
-   a KV).
-
-4. AI import: lokálny `recepty-web` volá `recepty-extract` cez service binding,
-   a ten funguje lokálne len vtedy, keď **súbežne** beží aj lokálny vývojový
-   server služby `recepty-extract`. V druhom okne PowerShellu:
-
-   ```powershell
-   npm.cmd run dev -w server
-   ```
-
-   (alebo `npx.cmd wrangler dev` v `server/`). Bez neho import v lokálnej
-   verzii skončí chybou; zvyšok aplikácie funguje.
+   a KV). AI import funguje aj lokálne, stačí platný `GEMINI_API_KEY` v
+   `.dev.vars`; žiadny druhý server netreba.
 
 Testy: `npm.cmd test -w web`, kontrola typov: `npm.cmd run typecheck -w web`,
 zostavenie: `npm.cmd run build -w web`.
 
 ## Kroky, ktoré robíš sám (K1 až K5)
+
+Poradie pri prvom nasadení (tajné hodnoty sa dajú vložiť až keď Worker
+existuje, preto je `deploy` pred K3):
+
+1. K1: prihlásenie, D1, KV, ich id a `ADMIN_EMAIL` v `wrangler.toml`.
+2. `db:migrate:remote` a `deploy` (vypíše adresu Workera).
+3. K2: Google OAuth klient; návratová adresa vychádza z vypísanej adresy.
+4. K3: tajné hodnoty `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+   `GEMINI_API_KEY`. Platia hneď, nové nasadenie netreba.
+5. Prvé prihlásenie správcu cez Google.
+6. K5: meranie CPU pred pozvaním ľudí.
+7. K4 (voliteľné): úprava denných limitov importov.
 
 ### K1: D1 a KV
 
@@ -82,8 +94,12 @@ npx.cmd wrangler kv namespace create IMAGES
 ```
 
 Vypísané `database_id` a `id` zapíš do `web/wrangler.toml` namiesto nulových
-zástupných hodnôt. Súbor `wrangler.toml` s týmito id sa môže commitnúť (nie sú
-tajné). Prihlasovacie priečinky Wrangleru sú už zapísané v `INSTALLED.md`.
+zástupných hodnôt. Tamže nastav `ADMIN_EMAIL` na svoj Google e-mail. Súbor
+`wrangler.toml` s týmito id sa môže commitnúť (nie sú tajné). Prihlasovacie
+priečinky Wrangleru sú už zapísané v `INSTALLED.md`.
+
+Potom pokračuj sekciou Prvé nasadenie nižšie (migrácia a `deploy`) a až
+potom K2 a K3.
 
 ### K2: Google Cloud (prihlásenie cez Google)
 
@@ -93,35 +109,40 @@ tajné). Prihlasovacie priečinky Wrangleru sú už zapísané v `INSTALLED.md`.
    zneplatnia a prihlásiť sa môžu len testovací používatelia).
 3. Vytvor OAuth klienta typu *Web application* s týmito autorizovanými návratovými
    adresami (redirect URI):
-   - `https://recepty-web.<účet>.workers.dev/api/auth/google/callback`
+   - adresa vypísaná príkazom `deploy` s koncovkou
+     `/api/auth/google/callback`, teda
+     `https://recepty-web.<účet>.workers.dev/api/auth/google/callback`
    - `http://localhost:5173/api/auth/google/callback`
 4. Client ID a Client secret použiješ v K3.
 
 ### K3: Tajné hodnoty
 
-Pre nasadenú verziu (každý príkaz si vypýta hodnotu, vlož ju a potvrď Enterom):
+Tajné hodnoty sa dajú vložiť až keď Worker existuje, teda po prvom `deploy`.
+Platia okamžite, nové nasadenie netreba. Pre nasadenú verziu (každý príkaz si
+vypýta hodnotu, vlož ju a potvrď Enterom):
 
 ```powershell
 cd web
 npx.cmd wrangler secret put GOOGLE_CLIENT_ID
 npx.cmd wrangler secret put GOOGLE_CLIENT_SECRET
-npx.cmd wrangler secret put EXTRACT_APP_TOKEN
+npx.cmd wrangler secret put GEMINI_API_KEY
 ```
 
-`EXTRACT_APP_TOKEN` musí byť rovnaká hodnota ako `APP_TOKEN` v `recepty-extract`.
 Rovnaké tri hodnoty patria lokálne do `web/.dev.vars`. Nikdy ich nevkladaj
 priamo do príkazu ani do gitu.
 
-### K4: Spoločný limit importov
+### K4: Denné limity importov
 
-Každý používateľ má limit `USER_DAILY_EXTRACT_LIMIT` (20 importov za deň, UTC).
-Okrem toho platí spoločný denný limit `DAILY_LIMIT` v `recepty-extract`. Ak má
-web viac používateľov, zváž jeho zvýšenie v `server/wrangler.toml` (napr. na
-200) a nové nasadenie `recepty-extract` (`npm.cmd run deploy -w server`).
+V `web/wrangler.toml` sú dva denné limity (UTC deň), počítané v D1:
+`USER_DAILY_EXTRACT_LIMIT` (predvolene 20 importov na používateľa) a
+`TOTAL_DAILY_EXTRACT_LIMIT` (predvolene 100 importov spolu pre všetkých).
+Zmena hodnoty znamená nové nasadenie (`npm.cmd run deploy -w web`). Keď je
+vyčerpaný ktorýkoľvek z nich, používateľ uvidí správu „Dnes si už načítal veľa
+receptov“. Bezplatný Gemini má navyše vlastný denný limit v Google AI Studio;
+ak sa vyčerpá, import skončí chybou a pomôže až ďalší deň.
 
-Keď sa spoločný `DAILY_LIMIT` vyčerpá, webovým používateľom sa tiež zobrazí
-správa „Dnes si už načítal veľa receptov“ (a ich vlastný počet sa aj tak
-započíta).
+Model sa volí premennými `GEMINI_MODEL` a `GEMINI_FALLBACK_MODEL` (záložný model
+pri preťažení hlavného; prázdny reťazec `""` = bez záložného modelu).
 
 ### K5: Čas CPU pri hesle (zmeraj hneď po prvom nasadení)
 
@@ -140,7 +161,7 @@ správca takému používateľovi pošle „Odkaz na nové heslo“.
 
 ## Prvé nasadenie
 
-Po krokoch K1 až K3 (a nastavenom `ADMIN_EMAIL` v `wrangler.toml`, pozri nižšie):
+Po kroku K1 (vrátane `ADMIN_EMAIL` v `wrangler.toml`):
 
 ```powershell
 npm.cmd run db:migrate:remote -w web
@@ -148,9 +169,10 @@ npm.cmd run deploy -w web
 ```
 
 Prvý príkaz založí tabuľky vo vzdialenej D1, druhý zostaví klienta a nasadí
-Worker. Na konci sa vypíše URL `https://recepty-web.<účet>.workers.dev`; tá
-musí zodpovedať návratovej adrese z K2. Pri ďalších zmenách schémy pribudnú nové
-súbory v `web/migrations/` a znova sa spustí `db:migrate:remote`.
+Worker. Na konci sa vypíše URL `https://recepty-web.<účet>.workers.dev`; podľa
+nej nastav návratovú adresu v K2 a potom vlož tajné hodnoty v K3 (až teraz, keď
+Worker existuje; nové nasadenie netreba). Pri ďalších zmenách schémy pribudnú
+nové súbory v `web/migrations/` a znova sa spustí `db:migrate:remote`.
 
 ## Prvé prihlásenie správcu
 
@@ -162,6 +184,7 @@ práv správcu.
    je `ADMIN_EMAIL`.
 2. V menu pribudne správa používateľov: tu schvaľuješ, zamietaš a blokuješ
    žiadosti a vieš vytvoriť odkaz na nové heslo (platí 24 hodín a len raz).
+3. Pred pozvaním ďalších ľudí urob meranie CPU (K5).
 
 ## Zmena správcu
 
@@ -176,11 +199,12 @@ Bezplatný plán má tieto limity; pozri ich občas v dashboarde Cloudflare
 
 - KV (fotky): 1 GB a 1 000 zápisov a 1 000 zmazaní denne. Každá nová fotka je
   jeden zápis, takže pri hromadnom importe receptov sa limit dá vyčerpať.
-- KV: aj počítadlo `LIMITS` v `recepty-extract` zapisuje do KV raz za každý
-  import (z mobilu aj z webu), takže sa o 1 000 zápisov denne delí s fotkami.
 - D1: 5 GB a 100 000 zápisov denne (pre malú skupinu používateľov s rezervou).
+  Počítadlá importov sú tiež v D1, nie v KV.
 - Worker: približne 10 ms CPU na požiadavku (pozri K5).
-- Žiadosti o import: 20 na používateľa za deň a spoločný limit v `recepty-extract`.
+- Žiadosti o import: `USER_DAILY_EXTRACT_LIMIT` (20) na používateľa a
+  `TOTAL_DAILY_EXTRACT_LIMIT` (100) spolu za UTC deň. Gemini má ešte vlastný
+  denný limit v Google AI Studio.
 
 Živé logy nasadeného Workera: `npx.cmd wrangler tail` v `web/`.
 

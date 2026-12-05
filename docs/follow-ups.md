@@ -52,16 +52,19 @@ Stav k 2026-12-05, vetva `feature/web-app`: webová verzia (`web/`, Worker `rece
 
 ### Kroky pre vývojára (K1 až K5)
 
-- [ ] **K5 (urob ako prvé po nasadení, pred pozvaním ľudí): CPU pri hesle.** Hneď po prvom nasadení si správca nastaví heslo na stránke Účet, odhlási sa a prihlási sa s ním niekoľkokrát; v dashboarde (Workers, `recepty-web`, Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž `PASSWORD_ITERATIONS` a nasaď znova. Existujúci používatelia sa prehashujú automaticky pri najbližšom úspešnom prihlásení; ak sa prihlásenie pre limit CPU nedokončí vôbec, správca pošle „Odkaz na nové heslo“. Podrobnosti: web/README.md, K5.
-- [ ] **K1: D1 a KV.** `npx.cmd wrangler d1 create recepty-web` a `npx.cmd wrangler kv namespace create IMAGES`; vypísané `id` zapíš do `web/wrangler.toml`.
-- [ ] **K2: Google Cloud.** Projekt, OAuth consent screen *External*, rozsahy `openid email profile`, stav *In production* (nie *Testing*). OAuth klient *Web application* s návratovými adresami `https://recepty-web.<účet>.workers.dev/api/auth/google/callback` a `http://localhost:5173/api/auth/google/callback`.
-- [ ] **K3: Tajné hodnoty.** `npx.cmd wrangler secret put` pre `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `EXTRACT_APP_TOKEN` (rovnaký ako `APP_TOKEN` v `recepty-extract`). Rovnaké hodnoty do `web/.dev.vars`. V `web/wrangler.toml` nastav `ADMIN_EMAIL`.
-- [ ] **K4: Spoločný limit.** Zváž zvýšenie `DAILY_LIMIT` v `server/wrangler.toml` (napr. na 200) a nové nasadenie `recepty-extract`.
-- [ ] **Nasadenie.** `npm.cmd run db:migrate:remote -w web`, potom `npm.cmd run deploy -w web`.
+Poradie pri prvom nasadení: K1, migrácia a `deploy`, K2, K3, prvé prihlásenie správcu, K5 (pred pozvaním ľudí), K4. Tajné hodnoty sa dajú vložiť až keď Worker existuje a platia hneď. Web je samostatný, od `recepty-extract` nezávisí.
+
+- [ ] **K1: D1 a KV.** `npx.cmd wrangler login`, `npx.cmd wrangler d1 create recepty-web` a `npx.cmd wrangler kv namespace create IMAGES`; vypísané `id` zapíš do `web/wrangler.toml` a nastav `ADMIN_EMAIL`.
+- [ ] **Nasadenie.** `npm.cmd run db:migrate:remote -w web`, potom `npm.cmd run deploy -w web` (vypíše adresu `https://recepty-web.<účet>.workers.dev`).
+- [ ] **K2: Google Cloud.** Projekt, OAuth consent screen *External*, rozsahy `openid email profile`, stav *In production* (nie *Testing*). OAuth klient *Web application* s návratovými adresami `https://recepty-web.<účet>.workers.dev/api/auth/google/callback` (adresa z `deploy`) a `http://localhost:5173/api/auth/google/callback`.
+- [ ] **K3: Tajné hodnoty.** Až po prvom `deploy`: `npx.cmd wrangler secret put` (v `web/`) pre `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY` (kľúč z https://aistudio.google.com/apikey, stačí bezplatný plán). Nové nasadenie netreba. Rovnaké hodnoty do `web/.dev.vars`.
+- [ ] **Prvé prihlásenie správcu** cez Google (e-mail = `ADMIN_EMAIL`).
+- [ ] **K5 (pred pozvaním ľudí): CPU pri hesle.** Správca si na stránke Účet nastaví heslo, odhlási sa a prihlási sa s ním niekoľkokrát; v dashboarde (Workers, `recepty-web`, Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž `PASSWORD_ITERATIONS` a nasaď znova. Existujúci používatelia sa prehashujú automaticky pri najbližšom úspešnom prihlásení; ak sa prihlásenie pre limit CPU nedokončí vôbec, správca pošle „Odkaz na nové heslo“. Podrobnosti: web/README.md, K5.
+- [ ] **K4: Denné limity importov (voliteľné).** `USER_DAILY_EXTRACT_LIMIT` (20) a `TOTAL_DAILY_EXTRACT_LIMIT` (100) v `web/wrangler.toml`; zmena znamená nové nasadenie. Bezplatný Gemini má vlastný denný limit.
 
 ### Ručná skúška (lokálne aj po nasadení)
 
-Lokálne: `web/.dev.vars` so skutočnými Google kľúčmi a `ADMIN_EMAIL`, `npm.cmd run db:migrate:local -w web`, `npm.cmd run dev -w web` (`http://localhost:5173`) a súbežne `npm.cmd run dev -w server` (bez neho nefunguje AI import).
+Lokálne: `web/.dev.vars` so skutočnými Google kľúčmi, `GEMINI_API_KEY` a `ADMIN_EMAIL`, `npm.cmd run db:migrate:local -w web`, `npm.cmd run dev -w web` (`http://localhost:5173`). AI import beží priamo vo Workeri, druhý server netreba.
 
 Automatická lokálna skúška (health, registrácia, `/api/me`, SPA) už prebehla bez Google kľúčov; ostatné treba prejsť ručne:
 
@@ -69,8 +72,10 @@ Automatická lokálna skúška (health, registrácia, `/api/me`, SPA) už prebeh
 - [ ] V inom prehliadači (alebo súkromnom okne) sa zaregistruje druhý účet heslom; vidí „Čakáš na schválenie. Daj vedieť správcovi.“.
 - [ ] Admin druhý účet schváli; druhý účet po obnovení vidí zoznam receptov a predvolené kategórie.
 - [ ] Druhý účet vytvorí recept ručne s fotkou, uloží, upraví (zmení text aj fotku) a zmaže; fotka sa po zmazaní nenačíta.
-- [ ] Import z textu: vložený text receptu sa rozpozná a recept sa dá uložiť (so spusteným lokálnym `server/`).
+- [ ] Import z textu: vložený text receptu sa rozpozná a recept sa dá uložiť.
 - [ ] Import zo screenshotov a z odkazu (fotka z odkazu sa stiahne; ak sa nedá, recept sa uloží bez fotky).
+- [ ] Import so zlým `GEMINI_API_KEY` (napr. dočasne zmeň hodnotu v `.dev.vars`): zobrazí sa „Recept sa nepodarilo prečítať…“. Potom vráť správny kľúč.
+- [ ] Limity importov: s nízkym `USER_DAILY_EXTRACT_LIMIT` (napr. 1) druhý import ukáže „Dnes si už načítal veľa receptov…“.
 - [ ] Admin druhý účet zablokuje; druhý účet je pri najbližšej požiadavke odhlásený a vidí „Prístup bol zamietnutý.“.
 - [ ] Admin vytvorí odkaz na nové heslo; odkaz funguje raz (druhé použitie ukáže chybu) a po nastavení hesla sú ostatné sessions zrušené.
 - [ ] Zmena hesla v časti Účet; pripojenie Google k existujúcemu účtu s rovnakým e-mailom.
