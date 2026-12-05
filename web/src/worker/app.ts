@@ -3,6 +3,8 @@ import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from './env';
 import { apiError } from './http';
 import { csrf, loadSession } from './middleware';
+import { registerAccountRoutes } from './routes/account';
+import { registerAdminRoutes } from './routes/admin';
 import { registerAuthRoutes } from './routes/auth';
 import { registerGoogleRoutes } from './routes/google';
 
@@ -28,6 +30,8 @@ export function createApp(
 
   registerAuthRoutes(app);
   registerGoogleRoutes(app);
+  registerAccountRoutes(app);
+  registerAdminRoutes(app);
   register?.(app);
 
   app.all('/api/*', (c) => apiError(c, 'not_found', 404));
