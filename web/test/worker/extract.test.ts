@@ -54,7 +54,7 @@ describe('POST /api/extract', () => {
     const r = await call(app, env, 'POST', url, { cookie: u.cookie, json: body });
     expect(r.status).toBe(502);
     expect(await r.json()).toEqual({ error: 'ai_failed' });
-    expect(spy).toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith('extract_failed', { error: 'Error' });
   });
 
   it('allows 20 calls per day, then 429 without calling the extractor; next day passes again', async () => {
@@ -132,5 +132,18 @@ describe('POST /api/extract', () => {
     expect((await call(app, env, 'POST', url, { cookie: p.cookie, json: body })).status).toBe(403);
     expect((await call(app, env, 'POST', url, { json: body })).status).toBe(401);
     expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it('returns 502 ai_failed without any network call when GEMINI_API_KEY is missing', async () => {
+    const { env } = makeEnv({ GEMINI_API_KEY: '' });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const app = createApp();
+    const u = await signIn(env);
+    const r = await call(app, env, 'POST', url, { cookie: u.cookie, json: body });
+    expect(r.status).toBe(502);
+    expect(await r.json()).toEqual({ error: 'ai_failed' });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

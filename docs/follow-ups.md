@@ -59,8 +59,13 @@ Poradie pri prvom nasadení: K1, migrácia a `deploy`, K2, K3, prvé prihláseni
 - [ ] **K2: Google Cloud.** Projekt, OAuth consent screen *External*, rozsahy `openid email profile`, stav *In production* (nie *Testing*). OAuth klient *Web application* s návratovými adresami `https://recepty-web.<účet>.workers.dev/api/auth/google/callback` (adresa z `deploy`) a `http://localhost:5173/api/auth/google/callback`.
 - [ ] **K3: Tajné hodnoty.** Až po prvom `deploy`: `npx.cmd wrangler secret put` (v `web/`) pre `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY` (kľúč z https://aistudio.google.com/apikey, stačí bezplatný plán). Nové nasadenie netreba. Rovnaké hodnoty do `web/.dev.vars`.
 - [ ] **Prvé prihlásenie správcu** cez Google (e-mail = `ADMIN_EMAIL`).
-- [ ] **K5 (pred pozvaním ľudí): CPU pri hesle.** Správca si na stránke Účet nastaví heslo, odhlási sa a prihlási sa s ním niekoľkokrát; v dashboarde (Workers, `recepty-web`, Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž `PASSWORD_ITERATIONS` a nasaď znova. Existujúci používatelia sa prehashujú automaticky pri najbližšom úspešnom prihlásení; ak sa prihlásenie pre limit CPU nedokončí vôbec, správca pošle „Odkaz na nové heslo“. Podrobnosti: web/README.md, K5.
+- [ ] **K5 (pred pozvaním ľudí): CPU pri hesle.** Správca si na stránke Účet nastaví heslo, odhlási sa a prihlási sa s ním niekoľkokrát; v dashboarde (Workers, `recepty-web`, Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž `PASSWORD_ITERATIONS` a nasaď znova. Existujúci používatelia sa prehashujú automaticky pri najbližšom úspešnom prihlásení; ak sa prihlásenie pre limit CPU nedokončí vôbec, správca pošle „Odkaz na nové heslo“. Potom urob jeden import zo screenshotov (niekoľko obrázkov) a jeden import z odkazu na veľkú stránku a skontroluj CPU (Metrics alebo `npx.cmd wrangler tail`); čakanie na Gemini sa do limitu CPU nepočíta, spracovanie veľkej stránky alebo obrázkov áno. Ak import z veľkej stránky limit prekročí, uprednostni screenshoty alebo zníž `MAX_PAGE_BYTES` v `web/src/worker/extract/fetch-page.ts` a nasaď znova; pri prekročení limitu používateľ uvidí všeobecnú chybu a import sa započíta do denného limitu. Podrobnosti: web/README.md, K5.
 - [ ] **K4: Denné limity importov (voliteľné).** `USER_DAILY_EXTRACT_LIMIT` (20) a `TOTAL_DAILY_EXTRACT_LIMIT` (100) v `web/wrangler.toml`; zmena znamená nové nasadenie. Bezplatný Gemini má vlastný denný limit.
+
+### Otvorené body (web)
+
+- [ ] `extract_usage` nemá index na `day` a staré dni sa nikdy nemažú. Neskôr: `CREATE INDEX extract_usage_day ON extract_usage(day)` alebo mazanie starých dní.
+- [ ] Neúspešný import sa tiež počíta do limitu; pri výpadku Gemini sa opakované pokusy započítavajú aj do spoločného `TOTAL_DAILY_EXTRACT_LIMIT`.
 
 ### Ručná skúška (lokálne aj po nasadení)
 

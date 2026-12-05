@@ -2,6 +2,7 @@ import { ERROR_STATUS, ExtractRequestSchema } from '@recipes/core';
 import type { Hono } from 'hono';
 
 import type { AppEnv } from '../env';
+import { errorInfo } from '../extract/log';
 import { apiError } from '../http';
 import { takeExtractQuota } from '../limits';
 import { requireApproved } from '../middleware';
@@ -37,7 +38,7 @@ export function registerExtractRoutes(app: Hono<AppEnv>): void {
       if (result.ok) return c.json(result.data, 200);
       return apiError(c, result.error, ERROR_STATUS[result.error]);
     } catch (err) {
-      console.error('extract failed', err);
+      console.error('extract_failed', errorInfo(err));
       return apiError(c, 'ai_failed', 502);
     }
   });

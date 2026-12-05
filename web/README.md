@@ -154,6 +154,17 @@ niekoľkokrát sa s ním prihlási; v dashboarde (Workers & Pages, `recepty-web`
 Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž
 `PASSWORD_ITERATIONS` a nasaď znova.
 
+Čas CPU sa nemeria len pri hesle. Rozpoznanie receptu (čistenie veľkej stránky
+až do 3 MB, spracovanie screenshotov pre Gemini) beží tiež v tom istom Workeri.
+Po teste hesla preto urob aj jeden import zo screenshotov (niekoľko obrázkov)
+a jeden import z odkazu na veľkú stránku s receptom a skontroluj čas CPU v
+dashboarde (Metrics) alebo cez `npx.cmd wrangler tail`. Čakanie na Gemini sa do
+limitu CPU nepočíta, spracovanie veľkej stránky alebo obrázkov áno. Ak import
+z veľkej stránky limit prekročí, uprednostni screenshoty, prípadne zníž
+`MAX_PAGE_BYTES` v `src/worker/extract/fetch-page.ts` a nasaď znova (plán
+Workers Paid nie je možnosť). Keď požiadavka limit CPU prekročí, používateľ
+uvidí všeobecnú chybu a taký import sa aj tak započíta do denného limitu.
+
 Zníženie konštanty nezlacní overenie už uložených hashov (počet iterácií je
 uložený v hashi). Existujúci používatelia sa preto prehashujú automaticky pri
 najbližšom úspešnom prihlásení. Ak sa prihlásenie pre limit CPU nedokončí vôbec,
@@ -201,12 +212,27 @@ Bezplatný plán má tieto limity; pozri ich občas v dashboarde Cloudflare
   jeden zápis, takže pri hromadnom importe receptov sa limit dá vyčerpať.
 - D1: 5 GB a 100 000 zápisov denne (pre malú skupinu používateľov s rezervou).
   Počítadlá importov sú tiež v D1, nie v KV.
-- Worker: približne 10 ms CPU na požiadavku (pozri K5).
+- Worker: približne 10 ms CPU na požiadavku (pozri K5; platí pre heslá aj pre import veľkých stránok a screenshotov).
 - Žiadosti o import: `USER_DAILY_EXTRACT_LIMIT` (20) na používateľa a
   `TOTAL_DAILY_EXTRACT_LIMIT` (100) spolu za UTC deň. Gemini má ešte vlastný
   denný limit v Google AI Studio.
 
 Živé logy nasadeného Workera: `npx.cmd wrangler tail` v `web/`.
+
+Pri chybe tam uvidíš riadok `ai_failed` alebo `extract_failed` s typom chyby,
+HTTP stavom a pri AI aj `finishReason`/`blockReason` (prečo Gemini skončilo
+alebo odpoveď zablokovalo) či `reason` (napr. `invalid_json`,
+`missing_api_key`). Stav 429 znamená vyčerpaný limit Gemini (na bezplatnom
+pláne je nízky), 503 alebo 504 preťaženie na strane Google, 400 pravdepodobne
+zlý kľúč `GEMINI_API_KEY`.
+
+Pri dočasných chybách (429, 500, 502, 503, 504) Worker skúša znova sám: najprv
+po ~1 s ten istý model, potom raz záložný model. Každý taký neúspešný pokus sa
+zapíše ako riadok `ai_retry` s modelom, poradím pokusu, typom chyby a stavom.
+Riadok `ai_failed` príde až vtedy, keď zlyhajú všetky pokusy alebo keď chyba
+nie je dočasná (napr. 400, vypršaný čas, nevalidná odpoveď). Všetky pokusy
+spolu trvajú najviac 70 s. Obsah receptov, tokeny ani kľúče sa nelogujú.
+Výpis ukončíš klávesmi Ctrl+C.
 
 ## Odinštalovanie a upratovanie
 

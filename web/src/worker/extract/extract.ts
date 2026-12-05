@@ -4,7 +4,7 @@ import type { fetchPage } from './fetch-page';
 import { htmlToText } from './html-text';
 import { findOgImage, findRecipeJsonLd, jsonLdToText } from './jsonld';
 
-export type ExtractResult = { ok: true; data: ExtractResponse } | { ok: false; error: ExtractErrorCode };
+export type ExtractResult = { ok: true; data: ExtractResponse } | { ok: false; error: Exclude<ExtractErrorCode, 'unauthorized'> };
 
 const MIN_PAGE_TEXT = 200;
 
