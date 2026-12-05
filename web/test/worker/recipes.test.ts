@@ -235,9 +235,75 @@ describe('recipes API', () => {
     expect(kv.deleteCount).toBe(1);
   });
 
+  const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+  const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+  const ascii = (s: string) => [...s].map((ch) => ch.charCodeAt(0));
+  const WEBP_BYTES = new Uint8Array([...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WEBP'), 5]);
+  const GIF_BYTES = new Uint8Array([...ascii('GIF89a'), 1, 2, 3]);
+  const AVIF_BYTES = new Uint8Array([0, 0, 0, 0x1c, ...ascii('ftypavif'), 0, 0, 0, 0]);
+  const reply = (body: Uint8Array | string, type: string | null) =>
+    new Response(body as BodyInit, { status: 200, headers: type === null ? {} : { 'content-type': type } });
+
+  describe('downloadRemoteImage content and headers', () => {
+    const run = async (body: Uint8Array | string, type: string | null) =>
+      downloadRemoteImage((async () => reply(body, type)) as unknown as typeof fetch, 'https://img.example/a');
+    const capture = (out: { h?: Headers }) =>
+      (async (_u: string, init: RequestInit) => {
+        out.h = new Headers(init.headers);
+        return reply(PNG_BYTES, 'image/png');
+      }) as unknown as typeof fetch;
+
+    it('sends browser-like headers and the referer', async () => {
+      const out: { h?: Headers } = {};
+      await downloadRemoteImage(capture(out), 'https://img.example/a.png', 1000, 'https://recipes.example/r/1');
+      expect(out.h!.get('user-agent')).toMatch(/Mozilla\/5\.0.*Chrome/);
+      expect(out.h!.get('accept')).toBe('image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5');
+      expect(out.h!.get('referer')).toBe('https://recipes.example/r/1');
+    });
+
+    it('omits the referer when there is no source url', async () => {
+      const out: { h?: Headers } = {};
+      await downloadRemoteImage(capture(out), 'https://img.example/a.png');
+      expect(out.h!.has('referer')).toBe(false);
+    });
+
+    it('accepts an octet-stream JPEG as image/jpeg', async () => {
+      expect((await run(JPEG_BYTES, 'application/octet-stream'))?.contentType).toBe('image/jpeg');
+      expect((await run(JPEG_BYTES, null))?.contentType).toBe('image/jpeg');
+    });
+    it('uses the sniffed type over the header', async () => {
+      expect((await run(PNG_BYTES, 'image/jpg'))?.contentType).toBe('image/png');
+      expect((await run(WEBP_BYTES, 'image/png'))?.contentType).toBe('image/webp');
+    });
+    it('rejects an HTML body served as an image', async () => {
+      expect(await run('<html>blocked</html>', 'image/jpeg')).toBeNull();
+    });
+    it('accepts GIF and AVIF', async () => {
+      expect((await run(GIF_BYTES, 'image/gif'))?.contentType).toBe('image/gif');
+      expect((await run(AVIF_BYTES, 'image/avif'))?.contentType).toBe('image/avif');
+    });
+  });
+
+  it('passes the recipe sourceUrl as referer when downloading the photo', async () => {
+    let referer: string | null = null;
+    const f = (async (_u: string, init: RequestInit) => {
+      referer = new Headers(init.headers).get('referer');
+      return reply(PNG_BYTES, 'image/png');
+    }) as unknown as typeof fetch;
+    const { env } = makeEnv();
+    const app = createApp({ fetch: f });
+    const u = await signIn(env);
+    await save(app, env, u.cookie, {
+      ...base,
+      sourceUrl: 'https://recipes.example/r/1',
+      photo: { kind: 'remote', url: 'https://img.example/a.png' },
+    });
+    expect(referer).toBe('https://recipes.example/r/1');
+  });
+
   describe('remote photo', () => {
     const png = (init: ResponseInit & { body?: BodyInit } = {}) =>
-      new Response((init.body ?? bytes(8, 9)) as BodyInit, {
+      new Response((init.body ?? PNG_BYTES) as BodyInit, {
         status: 200,
         headers: { 'content-type': 'image/png' },
         ...init,
@@ -260,7 +326,7 @@ describe('recipes API', () => {
 
     it.each([
       ['404', () => png({ status: 404 })],
-      ['text/html', () => png({ headers: { 'content-type': 'text/html' } })],
+      ['an HTML body', () => png({ body: '<html>blocked</html>' })],
       ['6 MB body', () => png({ body: bytes(MAX_IMAGE_BYTES + 1) })],
       ['6 MB content-length', () => png({ headers: { 'content-type': 'image/png', 'content-length': '6000000' } })],
     ])('saves the recipe without a photo for %s', async (_n, make) => {

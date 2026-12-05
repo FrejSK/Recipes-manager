@@ -1,6 +1,6 @@
 import { formatIngredient, type Category, type Recipe } from '@recipes/core';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { api, ApiError } from '../api';
 import { formatDuration } from '../lib/format-duration';
@@ -15,6 +15,7 @@ type State =
 export default function RecipeDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const photoDropped = (useLocation().state as { photoDropped?: boolean } | null)?.photoDropped === true;
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [portions, setPortions] = useState(1);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -80,6 +81,11 @@ export default function RecipeDetailPage() {
   return (
     <article className="recipe-detail">
       {recipe.photo ? <img src={`/api/images/${recipe.photo}`} alt="" className="recipe-photo" /> : null}
+      {photoDropped && !recipe.photo ? (
+        <p role="status" className="notice">
+          Fotku z pôvodnej stránky sa nepodarilo uložiť. Môžeš ju pridať ručne v úprave receptu.
+        </p>
+      ) : null}
       <h1>{recipe.title}</h1>
       {catNames.length > 0 ? <p className="meta">{catNames.join(' · ')}</p> : null}
       {times.map(([label, minutes]) =>

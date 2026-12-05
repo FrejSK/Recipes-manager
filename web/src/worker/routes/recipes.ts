@@ -81,12 +81,13 @@ async function prepareImage(
   form: FormData,
   p: ImagePayload,
   allowedStored: ReadonlySet<string>,
+  referer: string | null,
 ): Promise<Pending | Failure> {
   if (p.kind === 'stored') {
     return allowedStored.has(p.id) ? { storedId: p.id } : { code: 'bad_request' };
   }
   if (p.kind === 'remote') {
-    return downloadRemoteImage(c.get('deps').fetch, p.url);
+    return downloadRemoteImage(c.get('deps').fetch, p.url, undefined, referer);
   }
   const file = form.get(p.field);
   if (!(file instanceof Blob)) return { code: 'bad_request' };
@@ -118,7 +119,7 @@ async function resolveImages(
       prepared.push(null);
       continue;
     }
-    const r = await prepareImage(c, form, slot, allowedStored);
+    const r = await prepareImage(c, form, slot, allowedStored, payload.sourceUrl);
     if (isFailure(r)) return r;
     prepared.push(r);
   }

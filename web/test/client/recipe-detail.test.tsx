@@ -135,3 +135,26 @@ it('useWakeLock is a no-op when inactive, unsupported or rejected', async () => 
   renderHook(() => useWakeLock(true));
   await waitFor(() => expect(rejecting).toHaveBeenCalled());
 });
+
+it('shows a notice when the imported photo could not be saved', async () => {
+  mockFetch({
+    'GET /api/recipes/r1': () => jsonResponse({ ...base, photo: null }),
+    'GET /api/categories': () => jsonResponse(cats),
+  });
+  render(
+    <MemoryRouter initialEntries={[{ pathname: '/recept/r1', state: { photoDropped: true } }]}>
+      <Routes>
+        <Route path="/recept/:id" element={<RecipeDetailPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Fotku z pôvodnej stránky sa nepodarilo uložiť. Môžeš ju pridať ručne v úprave receptu.',
+  );
+});
+
+it('shows no notice by default', async () => {
+  renderDetail(base);
+  await screen.findByRole('heading', { name: 'Hovädzí guláš' });
+  expect(screen.queryByRole('status')).toBeNull();
+});

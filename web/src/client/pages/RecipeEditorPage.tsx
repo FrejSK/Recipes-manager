@@ -54,7 +54,8 @@ export default function RecipeEditorPage() {
       form: draftToFormData(d, id ? 'update' : 'create'),
     });
     if (!id) clearPendingDraft();
-    navigate(`/recept/${saved.id}`);
+    const photoDropped = d.photo?.kind === 'remote' && saved.photo === null;
+    navigate(`/recept/${saved.id}`, photoDropped ? { state: { photoDropped: true } } : undefined);
   };
 
   return (

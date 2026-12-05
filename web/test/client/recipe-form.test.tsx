@@ -2,7 +2,7 @@ import { UNIT_CODES } from '@recipes/core';
 import type { Category, Recipe } from '@recipes/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 
@@ -246,5 +246,43 @@ it('gives a remounted /novy fresh, non-revoked previews while the draft is still
   const urls = [again.getAttribute('src'), screen.getByAltText('Fotka receptu').getAttribute('src')];
   expect(urls.every((u) => u && !revoked.includes(u) && !firstUrls.includes(u))).toBe(true);
   expect(createObjectURL).toHaveBeenCalledTimes(4);
+  clearPendingDraft();
+});
+
+function renderWithState(path: string) {
+  const Probe = () => <p>{JSON.stringify(useLocation().state)}</p>;
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/recept/:id" element={<Probe />} />
+        <Route path="/novy" element={<RecipeEditorPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+it('flags the detail when an imported remote photo was not saved', async () => {
+  const user = userEvent.setup();
+  mockFetch({
+    'GET /api/categories': () => jsonResponse(cats),
+    'POST /api/recipes': () => jsonResponse({ ...stored, id: 'new', photo: null }, 201),
+  });
+  setPendingDraft({ ...emptyDraft(), title: 'Z importu', photo: { kind: 'remote', url: 'https://x/p.jpg' } });
+  renderWithState('/novy');
+  await user.click(await screen.findByRole('button', { name: 'Uložiť' }));
+  expect(await screen.findByText('{"photoDropped":true}')).toBeInTheDocument();
+  clearPendingDraft();
+});
+
+it('does not flag the detail when the remote photo was saved', async () => {
+  const user = userEvent.setup();
+  mockFetch({
+    'GET /api/categories': () => jsonResponse(cats),
+    'POST /api/recipes': () => jsonResponse({ ...stored, id: 'new', photo: 'p9' }, 201),
+  });
+  setPendingDraft({ ...emptyDraft(), title: 'Z importu', photo: { kind: 'remote', url: 'https://x/p.jpg' } });
+  renderWithState('/novy');
+  await user.click(await screen.findByRole('button', { name: 'Uložiť' }));
+  expect(await screen.findByText('null')).toBeInTheDocument();
   clearPendingDraft();
 });
