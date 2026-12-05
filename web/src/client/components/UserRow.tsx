@@ -40,10 +40,10 @@ export default function UserRow({ user, isSelf, onAction, onResetLink }: Props) 
 
   return (
     <li className="user-row">
-      <div>
+      <div className="user-head">
         <strong>{user.name}</strong> <span className="muted">{user.email}</span>
       </div>
-      <div className="muted">
+      <div className="muted user-meta">
         {user.status === 'pending' && (
           <>
             <span>heslo – e-mail neoverený</span> ·{' '}
@@ -56,12 +56,12 @@ export default function UserRow({ user, isSelf, onAction, onResetLink }: Props) 
       {!isSelf && (
         <div className="user-actions">
           {user.status !== 'approved' && (
-            <button type="button" onClick={() => onAction('approve')}>
+            <button type="button" className="primary" onClick={() => onAction('approve')}>
               Schváliť
             </button>
           )}
           {user.status === 'pending' && (
-            <button type="button" onClick={() => onAction('reject')}>
+            <button type="button" className="danger" onClick={() => onAction('reject')}>
               Zamietnuť
             </button>
           )}
@@ -70,7 +70,7 @@ export default function UserRow({ user, isSelf, onAction, onResetLink }: Props) 
               <button type="button" onClick={() => void showLink()}>
                 Odkaz na nové heslo
               </button>
-              <button type="button" onClick={() => onAction('block')}>
+              <button type="button" className="danger" onClick={() => onAction('block')}>
                 Zablokovať
               </button>
             </>

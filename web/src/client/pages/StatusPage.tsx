@@ -8,14 +8,16 @@ export default function StatusPage({ me }: { me: Me }) {
     <main className="container status-page">
       <h1>Recepty</h1>
       <p>{text}</p>
-      {me.status === 'pending' && (
-        <button type="button" onClick={() => void refresh()}>
-          Obnoviť
+      <div className="actions">
+        {me.status === 'pending' && (
+          <button type="button" className="primary" onClick={() => void refresh()}>
+            Obnoviť
+          </button>
+        )}
+        <button type="button" onClick={() => void logout()}>
+          Odhlásiť
         </button>
-      )}
-      <button type="button" onClick={() => void logout()}>
-        Odhlásiť
-      </button>
+      </div>
     </main>
   );
 }

@@ -24,7 +24,7 @@ export default function IngredientsEditor({ groups, onChange }: Props) {
     <div className="editor-list">
       {groups.map((g, gi) => (
         <div key={g.key} className="ingredient-group">
-          <div className="row">
+          <div className="row group-head">
             <input
               aria-label="Názov skupiny"
               placeholder="Názov skupiny (nepovinné)"
@@ -37,7 +37,7 @@ export default function IngredientsEditor({ groups, onChange }: Props) {
           </div>
           {g.items.map((item, ii) => (
             <div key={item.key} className="ingredient-item">
-              <div className="row">
+              <div className="row amounts">
                 <input
                   aria-label="Množstvo"
                   placeholder="Množstvo"
@@ -65,7 +65,7 @@ export default function IngredientsEditor({ groups, onChange }: Props) {
                   ))}
                 </select>
               </div>
-              <div className="row">
+              <div className="row name-note">
                 <input
                   aria-label="Názov"
                   placeholder="Názov"

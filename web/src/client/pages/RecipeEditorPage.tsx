@@ -38,7 +38,7 @@ export default function RecipeEditorPage() {
   }, [id]);
 
   if (state.kind === 'loading') return <p>Načítavam…</p>;
-  if (state.kind === 'error') return <p role="alert">Recept sa nepodarilo načítať.</p>;
+  if (state.kind === 'error') return <p role="alert" className="error">Recept sa nepodarilo načítať.</p>;
   if (state.kind === 'missing') {
     return (
       <div>

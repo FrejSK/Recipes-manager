@@ -54,7 +54,7 @@ export default function UsersPage() {
   ];
 
   return (
-    <main>
+    <div className="page">
       <h1>Používatelia</h1>
       {error && (
         <p className="error" role="alert">
@@ -85,6 +85,6 @@ export default function UsersPage() {
             </section>
           ),
       )}
-    </main>
+    </div>
   );
 }

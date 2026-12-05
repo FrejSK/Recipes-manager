@@ -43,12 +43,14 @@ export default function AccountPage() {
   const action = hasPassword ? 'Zmeniť heslo' : 'Nastaviť heslo';
 
   return (
-    <main>
+    <div className="page">
       <h1>Účet</h1>
-      <p>
-        <strong>{me.name}</strong>
-      </p>
-      <p>{me.email}</p>
+      <div className="card account-card">
+        <p>
+          <strong>{me.name}</strong>
+        </p>
+        <p className="muted">{me.email}</p>
+      </div>
       <h2>{action}</h2>
       <form onSubmit={(e) => void submit(e)}>
         {hasPassword && (
@@ -72,7 +74,11 @@ export default function AccountPage() {
             {error}
           </p>
         )}
-        {done && <p role="status">Heslo bolo zmenené.</p>}
+        {done && (
+          <p role="status" className="success">
+            Heslo bolo zmenené.
+          </p>
+        )}
         <button type="submit" disabled={busy}>
           {action}
         </button>
@@ -80,6 +86,6 @@ export default function AccountPage() {
       <button type="button" className="link-button" onClick={() => void logout()}>
         Odhlásiť
       </button>
-    </main>
+    </div>
   );
 }

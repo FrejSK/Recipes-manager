@@ -84,9 +84,11 @@ export default function ImportPage() {
   if (status.kind === 'loading') return <p role="status">Čítam recept…</p>;
   return (
     <div>
-      <p role="alert">{errorMessage(status.code)}</p>
+      <p role="alert" className="error">
+        {errorMessage(status.code)}
+      </p>
       <div className="detail-actions">
-        <button type="button" onClick={retry}>
+        <button type="button" className="primary" onClick={retry}>
           Skúsiť znova
         </button>
         <button type="button" className="link-button" onClick={fillManually}>

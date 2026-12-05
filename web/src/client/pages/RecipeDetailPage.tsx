@@ -42,7 +42,7 @@ export default function RecipeDetailPage() {
   }, [id]);
 
   if (state.kind === 'loading') return <p>Načítavam…</p>;
-  if (state.kind === 'error') return <p role="alert">Recept sa nepodarilo načítať.</p>;
+  if (state.kind === 'error') return <p role="alert" className="error">Recept sa nepodarilo načítať.</p>;
   if (state.kind === 'missing') {
     return (
       <div>
@@ -80,21 +80,25 @@ export default function RecipeDetailPage() {
 
   return (
     <article className="recipe-detail">
-      {recipe.photo ? <img src={`/api/images/${recipe.photo}`} alt="" className="recipe-photo" /> : null}
+      {recipe.photo ? <img src={`/api/images/${recipe.photo}`} alt="" className="recipe-hero" /> : null}
       {photoDropped && !recipe.photo ? (
         <p role="status" className="notice">
           Fotku z pôvodnej stránky sa nepodarilo uložiť. Môžeš ju pridať ručne v úprave receptu.
         </p>
       ) : null}
-      <h1>{recipe.title}</h1>
-      {catNames.length > 0 ? <p className="meta">{catNames.join(' · ')}</p> : null}
-      {times.map(([label, minutes]) =>
-        minutes !== null ? (
-          <p key={label} className="meta">
-            {label}: {formatDuration(minutes)}
-          </p>
-        ) : null,
-      )}
+      <header className="recipe-header">
+        <h1 className="recipe-title">{recipe.title}</h1>
+        <div className="meta-row">
+          {catNames.length > 0 ? <p className="meta">{catNames.join(' · ')}</p> : null}
+          {times.map(([label, minutes]) =>
+            minutes !== null ? (
+              <p key={label} className="meta">
+                {label}: {formatDuration(minutes)}
+              </p>
+            ) : null,
+          )}
+        </div>
+      </header>
 
       <div className="detail-actions">
         <Link to={`/recept/${recipe.id}/upravit`} className="button">
@@ -104,66 +108,75 @@ export default function RecipeDetailPage() {
           Zmazať
         </button>
       </div>
-      {deleteFailed ? <p role="alert">Recept sa nepodarilo zmazať.</p> : null}
-
-      {recipe.servings !== null ? (
-        <div className="portions">
-          <span>Porcie:</span>
-          <button
-            type="button"
-            aria-label="Menej porcií"
-            disabled={portions <= 1}
-            onClick={() => setPortions((p) => Math.max(1, p - 1))}
-          >
-            −
-          </button>
-          <span data-testid="portions" aria-live="polite">
-            {portions}
-          </span>
-          <button type="button" aria-label="Viac porcií" onClick={() => setPortions((p) => p + 1)}>
-            +
-          </button>
-        </div>
+      {deleteFailed ? (
+        <p role="alert" className="error">
+          Recept sa nepodarilo zmazať.
+        </p>
       ) : null}
 
-      <h2>Suroviny</h2>
-      {recipe.ingredientGroups.map((g, gi) => (
-        <div key={gi} className="ingredient-group">
-          {g.name ? <h3>{g.name}</h3> : null}
-          <ul className="ingredients">
-            {g.items.map((item, ii) => {
-              const { amountText, nameText } = formatIngredient(item, factor);
-              return (
-                <li key={ii}>
-                  {amountText ? <span className="amount">{amountText}</span> : null}
-                  <span>{nameText}</span>
-                </li>
-              );
-            })}
-          </ul>
+      <section className="card ingredients-card">
+        <div className="card-head">
+          <h2>Suroviny</h2>
+          {recipe.servings !== null ? (
+            <div className="portions">
+              <span>Porcie:</span>
+              <button
+                type="button"
+                aria-label="Menej porcií"
+                disabled={portions <= 1}
+                onClick={() => setPortions((p) => Math.max(1, p - 1))}
+              >
+                −
+              </button>
+              <span className="portions-value" data-testid="portions" aria-live="polite">
+                {portions}
+              </span>
+              <button type="button" aria-label="Viac porcií" onClick={() => setPortions((p) => p + 1)}>
+                +
+              </button>
+            </div>
+          ) : null}
         </div>
-      ))}
-
-      <h2>Postup</h2>
-      <ol className="steps">
-        {recipe.steps.map((s, i) => (
-          <li key={i}>{s}</li>
+        {recipe.ingredientGroups.map((g, gi) => (
+          <div key={gi} className="ingredient-block">
+            {g.name ? <h3>{g.name}</h3> : null}
+            <ul className="ingredients">
+              {g.items.map((item, ii) => {
+                const { amountText, nameText } = formatIngredient(item, factor);
+                return (
+                  <li key={ii}>
+                    {amountText ? <span className="amount">{amountText}</span> : null}
+                    <span>{nameText}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ))}
-      </ol>
+      </section>
+
+      <section className="recipe-section">
+        <h2>Postup</h2>
+        <ol className="steps">
+          {recipe.steps.map((s, i) => (
+            <li key={i}>{s}</li>
+          ))}
+        </ol>
+      </section>
 
       {recipe.notes ? (
-        <>
+        <section className="recipe-section">
           <h2>Poznámky</h2>
           <p className="notes">{recipe.notes}</p>
-        </>
+        </section>
       ) : null}
 
       {recipe.sourceImages.length > 0 || recipe.sourceUrl ? (
-        <>
+        <section className="recipe-section">
           <h2>Originál</h2>
           <div className="thumbs">
             {recipe.sourceImages.map((p) => (
-              <button key={p} type="button" aria-label="Zobraziť originál" onClick={() => setViewing(p)}>
+              <button key={p} type="button" className="thumb-button" aria-label="Zobraziť originál" onClick={() => setViewing(p)}>
                 <img src={`/api/images/${p}`} alt="" className="source-thumb" />
               </button>
             ))}
@@ -175,7 +188,7 @@ export default function RecipeDetailPage() {
               </a>
             </p>
           ) : null}
-        </>
+        </section>
       ) : null}
 
       {viewing ? (

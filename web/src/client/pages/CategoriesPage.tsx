@@ -60,9 +60,9 @@ export default function CategoriesPage() {
   }
 
   return (
-    <main>
+    <div className="page">
       <h1>Kategórie</h1>
-      <form className="row" onSubmit={(e) => void add(e)}>
+      <form className="row add-row" onSubmit={(e) => void add(e)}>
         <input
           aria-label="Nová kategória"
           placeholder="Nová kategória"
@@ -85,7 +85,7 @@ export default function CategoriesPage() {
         <ul className="category-list">
         {cats.map((c) =>
           editId === c.id ? (
-            <li key={c.id}>
+            <li key={c.id} className="category-row editing">
               <form className="row" onSubmit={(e) => void rename(e, c.id)}>
                 <input
                   aria-label="Názov kategórie"
@@ -101,7 +101,7 @@ export default function CategoriesPage() {
               </form>
             </li>
           ) : (
-            <li key={c.id} className="row">
+            <li key={c.id} className="category-row">
               <span className="grow">{c.name}</span>
               <button
                 type="button"
@@ -113,7 +113,7 @@ export default function CategoriesPage() {
               >
                 Premenovať
               </button>
-              <button type="button" onClick={() => void remove(c)}>
+              <button type="button" className="danger" onClick={() => void remove(c)}>
                 Zmazať
               </button>
             </li>
@@ -121,6 +121,6 @@ export default function CategoriesPage() {
         )}
         </ul>
       )}
-    </main>
+    </div>
   );
 }
