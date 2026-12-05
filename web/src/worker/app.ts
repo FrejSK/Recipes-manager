@@ -8,6 +8,8 @@ import { registerAdminRoutes } from './routes/admin';
 import { registerAuthRoutes } from './routes/auth';
 import { registerCategoryRoutes } from './routes/categories';
 import { registerGoogleRoutes } from './routes/google';
+import { registerImageRoutes } from './routes/images';
+import { registerRecipeRoutes } from './routes/recipes';
 
 export function createApp(
   overrides: Partial<AppDeps> = {},
@@ -34,6 +36,8 @@ export function createApp(
   registerAccountRoutes(app);
   registerAdminRoutes(app);
   registerCategoryRoutes(app);
+  registerRecipeRoutes(app);
+  registerImageRoutes(app);
   register?.(app);
 
   app.all('/api/*', (c) => apiError(c, 'not_found', 404));

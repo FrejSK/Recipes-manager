@@ -1,0 +1,371 @@
+import { describe, expect, it } from 'vitest';
+
+import { createApp } from '../../src/worker/app';
+import type { Env } from '../../src/worker/env';
+import { downloadRemoteImage, MAX_IMAGE_BYTES } from '../../src/worker/images';
+import { FakeKV, makeEnv } from './fakes';
+import { call, signIn } from './helpers';
+
+type RecipeOut = {
+  id: string;
+  title: string;
+  photo: string | null;
+  sourceImages: string[];
+  categoryIds: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+const base = {
+  title: 'Guláš',
+  servings: 4,
+  prepMinutes: null,
+  cookMinutes: null,
+  totalMinutes: null,
+  ingredientGroups: [],
+  steps: ['Uvar'],
+  categoryIds: [] as string[],
+  notes: null,
+  photo: null,
+  sourceImages: [],
+  sourceUrl: null,
+  sourceText: null,
+};
+
+const bytes = (n: number, fill = 7) => new Uint8Array(n).fill(fill);
+const file = (data: Uint8Array, type = 'image/jpeg') => new File([data as BlobPart], 'x', { type });
+
+function form(recipe: unknown, files: Record<string, File> = {}): FormData {
+  const f = new FormData();
+  f.set('recipe', typeof recipe === 'string' ? recipe : JSON.stringify(recipe));
+  for (const [k, v] of Object.entries(files)) f.set(k, v);
+  return f;
+}
+
+async function save(
+  app: ReturnType<typeof createApp>,
+  env: Env,
+  cookie: string,
+  recipe: unknown,
+  files: Record<string, File> = {},
+  method = 'POST',
+  path = '/api/recipes',
+): Promise<Response> {
+  return call(app, env, method, path, { cookie, form: form(recipe, files) });
+}
+
+function imageKeys(kv: FakeKV): string[] {
+  return [...kv.store.keys()].filter((k) => k.startsWith('img:'));
+}
+
+describe('recipes API', () => {
+  it('stores a photo and two screenshots and serves identical bytes', async () => {
+    const { env, kv } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const res = await save(
+      app,
+      env,
+      u.cookie,
+      {
+        ...base,
+        photo: { kind: 'upload', field: 'p' },
+        sourceImages: [
+          { kind: 'upload', field: 's1' },
+          { kind: 'upload', field: 's2' },
+        ],
+      },
+      { p: file(bytes(10, 1), 'image/png'), s1: file(bytes(20, 2)), s2: file(bytes(30, 3), 'image/webp') },
+    );
+    expect(res.status).toBe(201);
+    const r = (await res.json()) as RecipeOut;
+    expect(r.photo).toBeTruthy();
+    expect(r.sourceImages).toHaveLength(2);
+    expect(r.createdAt).toBe(r.updatedAt);
+    expect(imageKeys(kv)).toHaveLength(3);
+
+    const img = await call(app, env, 'GET', `/api/images/${r.photo}`, { cookie: u.cookie });
+    expect(img.status).toBe(200);
+    expect(img.headers.get('content-type')).toBe('image/png');
+    expect(img.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(new Uint8Array(await img.arrayBuffer())).toEqual(bytes(10, 1));
+    const shot = await call(app, env, 'GET', `/api/images/${r.sourceImages[1]}`, { cookie: u.cookie });
+    expect(shot.headers.get('content-type')).toBe('image/webp');
+    expect(new Uint8Array(await shot.arrayBuffer())).toEqual(bytes(30, 3));
+  });
+
+  it('isolates users: list, detail, image', async () => {
+    const { env, db } = makeEnv();
+    const app = createApp();
+    const a = await signIn(env);
+    const b = await signIn(env);
+    const ra = (await (
+      await save(app, env, a.cookie, { ...base, photo: { kind: 'upload', field: 'p' } }, { p: file(bytes(5)) })
+    ).json()) as RecipeOut;
+    await save(app, env, b.cookie, { ...base, title: 'Cudzie' });
+
+    const listB = (await (await call(app, env, 'GET', '/api/recipes', { cookie: b.cookie })).json()) as RecipeOut[];
+    expect(listB.map((r) => r.title)).toEqual(['Cudzie']);
+    expect((await call(app, env, 'GET', `/api/recipes/${ra.id}`, { cookie: b.cookie })).status).toBe(404);
+    expect((await call(app, env, 'GET', `/api/images/${ra.photo}`, { cookie: b.cookie })).status).toBe(404);
+    expect((await call(app, env, 'GET', `/api/images/${ra.photo}`, { cookie: a.cookie })).status).toBe(200);
+    expect((await call(app, env, 'PUT', `/api/recipes/${ra.id}`, { cookie: b.cookie, form: form(base) })).status).toBe(404);
+    expect((await call(app, env, 'DELETE', `/api/recipes/${ra.id}`, { cookie: b.cookie })).status).toBe(404);
+    const row = await db.prepare('SELECT COUNT(*) AS n FROM recipes').first<{ n: number }>();
+    expect(row?.n).toBe(2);
+  });
+
+  it('lists newest first', async () => {
+    const { env } = makeEnv();
+    let t = Date.parse('2026-01-01T00:00:00Z');
+    const app = createApp({ now: () => new Date((t += 1000)) });
+    const u = await signIn(env);
+    await save(app, env, u.cookie, { ...base, title: 'Prvý' });
+    await save(app, env, u.cookie, { ...base, title: 'Druhý' });
+    const list = (await (await call(app, env, 'GET', '/api/recipes', { cookie: u.cookie })).json()) as RecipeOut[];
+    expect(list.map((r) => r.title)).toEqual(['Druhý', 'Prvý']);
+  });
+
+  it('rejects a stored image of another user and writes nothing', async () => {
+    const { env, kv, db } = makeEnv();
+    const app = createApp();
+    const a = await signIn(env);
+    const b = await signIn(env);
+    const ra = (await (
+      await save(app, env, a.cookie, { ...base, photo: { kind: 'upload', field: 'p' } }, { p: file(bytes(5)) })
+    ).json()) as RecipeOut;
+    const puts = kv.putCount;
+
+    const res = await save(
+      app,
+      env,
+      b.cookie,
+      { ...base, photo: { kind: 'stored', id: ra.photo }, sourceImages: [{ kind: 'upload', field: 's' }] },
+      { s: file(bytes(5)) },
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe('bad_request');
+    expect(kv.putCount).toBe(puts);
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM recipes WHERE user_id = ?').bind(b.user.id).first<{ n: number }>();
+    expect(n?.n).toBe(0);
+  });
+
+  it('PUT removes dropped images from KV and keeps unchanged stored ones', async () => {
+    const { env, kv } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const r = (await (
+      await save(
+        app,
+        env,
+        u.cookie,
+        {
+          ...base,
+          photo: { kind: 'upload', field: 'p' },
+          sourceImages: [{ kind: 'upload', field: 's' }],
+        },
+        { p: file(bytes(5, 1)), s: file(bytes(5, 2)) },
+      )
+    ).json()) as RecipeOut;
+    expect(imageKeys(kv)).toHaveLength(2);
+
+    const res = await save(
+      app,
+      env,
+      u.cookie,
+      { ...base, title: 'Nový', photo: null, sourceImages: [{ kind: 'stored', id: r.sourceImages[0] }] },
+      {},
+      'PUT',
+      `/api/recipes/${r.id}`,
+    );
+    expect(res.status).toBe(200);
+    const out = (await res.json()) as RecipeOut;
+    expect(out).toMatchObject({ id: r.id, title: 'Nový', photo: null, sourceImages: r.sourceImages, createdAt: r.createdAt });
+    expect(imageKeys(kv)).toEqual([`img:${u.user.id}:${r.sourceImages[0]}`]);
+    const get = (await (await call(app, env, 'GET', `/api/recipes/${r.id}`, { cookie: u.cookie })).json()) as RecipeOut;
+    expect(get.title).toBe('Nový');
+  });
+
+  it('PUT keeps createdAt and bumps updatedAt', async () => {
+    const { env } = makeEnv();
+    let t = Date.parse('2026-01-01T00:00:00Z');
+    const app = createApp({ now: () => new Date((t += 60_000)) });
+    const u = await signIn(env);
+    const r = (await (await save(app, env, u.cookie, base)).json()) as RecipeOut;
+    const out = (await (await save(app, env, u.cookie, base, {}, 'PUT', `/api/recipes/${r.id}`)).json()) as RecipeOut;
+    expect(out.createdAt).toBe(r.createdAt);
+    expect(out.updatedAt > r.updatedAt).toBe(true);
+  });
+
+  it('DELETE removes the recipe and all its images', async () => {
+    const { env, kv } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const r = (await (
+      await save(
+        app,
+        env,
+        u.cookie,
+        { ...base, photo: { kind: 'upload', field: 'p' }, sourceImages: [{ kind: 'upload', field: 's' }] },
+        { p: file(bytes(5)), s: file(bytes(5)) },
+      )
+    ).json()) as RecipeOut;
+    const res = await call(app, env, 'DELETE', `/api/recipes/${r.id}`, { cookie: u.cookie });
+    expect(res.status).toBe(204);
+    expect(imageKeys(kv)).toHaveLength(0);
+    expect((await call(app, env, 'GET', `/api/recipes/${r.id}`, { cookie: u.cookie })).status).toBe(404);
+  });
+
+  it('rolls back KV writes when D1 fails', async () => {
+    const { env, kv, db } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    await db.prepare('DROP TABLE recipe_categories').run();
+    await db.prepare('DROP TABLE recipes').run();
+    const quiet = console.error;
+    console.error = () => undefined;
+    try {
+      const res = await save(app, env, u.cookie, { ...base, photo: { kind: 'upload', field: 'p' } }, { p: file(bytes(5)) });
+      expect(res.status).toBe(500);
+    } finally {
+      console.error = quiet;
+    }
+    expect(imageKeys(kv)).toHaveLength(0);
+    expect(kv.putCount).toBe(1);
+    expect(kv.deleteCount).toBe(1);
+  });
+
+  describe('remote photo', () => {
+    const png = (init: ResponseInit & { body?: BodyInit } = {}) =>
+      new Response((init.body ?? bytes(8, 9)) as BodyInit, {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+        ...init,
+      });
+
+    async function withRemote(fetchImpl: typeof fetch) {
+      const { env, kv } = makeEnv();
+      const app = createApp({ fetch: fetchImpl });
+      const u = await signIn(env);
+      const res = await save(app, env, u.cookie, { ...base, photo: { kind: 'remote', url: 'https://img.example/a.png' } });
+      return { res, kv, out: (await res.clone().json()) as RecipeOut };
+    }
+
+    it('stores a downloaded image', async () => {
+      const { res, kv, out } = await withRemote((async () => png()) as unknown as typeof fetch);
+      expect(res.status).toBe(201);
+      expect(out.photo).toBeTruthy();
+      expect(imageKeys(kv)).toHaveLength(1);
+    });
+
+    it.each([
+      ['404', () => png({ status: 404 })],
+      ['text/html', () => png({ headers: { 'content-type': 'text/html' } })],
+      ['6 MB body', () => png({ body: bytes(MAX_IMAGE_BYTES + 1) })],
+      ['6 MB content-length', () => png({ headers: { 'content-type': 'image/png', 'content-length': '6000000' } })],
+    ])('saves the recipe without a photo for %s', async (_n, make) => {
+      const { res, kv, out } = await withRemote((async () => make()) as unknown as typeof fetch);
+      expect(res.status).toBe(201);
+      expect(out.photo).toBeNull();
+      expect(imageKeys(kv)).toHaveLength(0);
+    });
+
+    it('saves without a photo when the download fails or times out', async () => {
+      const { res, out } = await withRemote((async () => {
+        throw new Error('boom');
+      }) as unknown as typeof fetch);
+      expect(res.status).toBe(201);
+      expect(out.photo).toBeNull();
+    });
+
+    it('aborts after the timeout', async () => {
+      const hang = ((_u: string, init: RequestInit) =>
+        new Promise((_res, rej) => {
+          init.signal!.addEventListener('abort', () => rej(new Error('aborted')));
+        })) as unknown as typeof fetch;
+      expect(await downloadRemoteImage(hang, 'https://img.example/a.png', 20)).toBeNull();
+    });
+
+    it('refuses non-http urls', async () => {
+      let called = false;
+      const f = (async () => {
+        called = true;
+        return png();
+      }) as unknown as typeof fetch;
+      expect(await downloadRemoteImage(f, 'file:///etc/passwd')).toBeNull();
+      expect(await downloadRemoteImage(f, 'not a url')).toBeNull();
+      expect(called).toBe(false);
+    });
+  });
+
+  it('rejects a 6 MB upload with image_too_large', async () => {
+    const { env, kv } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const res = await save(app, env, u.cookie, { ...base, photo: { kind: 'upload', field: 'p' } }, { p: file(bytes(6 * 1024 * 1024)) });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe('image_too_large');
+    expect(kv.putCount).toBe(0);
+  });
+
+  it('rejects unsupported types and missing upload fields', async () => {
+    const { env } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const gif = await save(app, env, u.cookie, { ...base, photo: { kind: 'upload', field: 'p' } }, { p: file(bytes(5), 'image/gif') });
+    expect(gif.status).toBe(400);
+    expect(((await gif.json()) as { error: string }).error).toBe('bad_request');
+    const missing = await save(app, env, u.cookie, { ...base, photo: { kind: 'upload', field: 'nope' } });
+    expect(missing.status).toBe(400);
+  });
+
+  it('rejects more than 21 images', async () => {
+    const { env, kv } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const files: Record<string, File> = {};
+    const sourceImages = Array.from({ length: 21 }, (_v, i) => {
+      files[`s${i}`] = file(bytes(3));
+      return { kind: 'upload', field: `s${i}` };
+    });
+    const res = await save(app, env, u.cookie, { ...base, photo: { kind: 'upload', field: 'p' }, sourceImages }, { p: file(bytes(3)), ...files });
+    expect(res.status).toBe(400);
+    expect(kv.putCount).toBe(0);
+  });
+
+  it('validates the recipe field', async () => {
+    const { env } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    expect((await save(app, env, u.cookie, { ...base, title: '   ' })).status).toBe(400);
+    expect((await save(app, env, u.cookie, '{nope')).status).toBe(400);
+    expect((await save(app, env, u.cookie, { ...base, servings: -1 })).status).toBe(400);
+    expect((await save(app, env, u.cookie, { ...base, sourceUrl: 'javascript:alert(1)' })).status).toBe(400);
+    expect((await call(app, env, 'POST', '/api/recipes', { cookie: u.cookie, form: new FormData() })).status).toBe(400);
+  });
+
+  it('drops foreign categories, keeps order and removes duplicates', async () => {
+    const { env } = makeEnv();
+    const app = createApp();
+    const a = await signIn(env);
+    const b = await signIn(env);
+    const mk = async (cookie: string, name: string) =>
+      ((await (await call(app, env, 'POST', '/api/categories', { cookie, json: { name } })).json()) as { id: string }).id;
+    const a1 = await mk(a.cookie, 'A1');
+    const a2 = await mk(a.cookie, 'A2');
+    const foreign = await mk(b.cookie, 'B1');
+    const res = await save(app, env, a.cookie, { ...base, categoryIds: [a2, foreign, a1, a2] });
+    const out = (await res.json()) as RecipeOut;
+    expect(out.categoryIds).toEqual([a2, a1]);
+    const get = (await (await call(app, env, 'GET', `/api/recipes/${out.id}`, { cookie: a.cookie })).json()) as RecipeOut;
+    expect([...get.categoryIds].sort()).toEqual([a1, a2].sort());
+  });
+
+  it('requires an approved user', async () => {
+    const { env } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env, { status: 'pending' });
+    expect((await call(app, env, 'GET', '/api/recipes', { cookie: u.cookie })).status).toBe(403);
+    expect((await call(app, env, 'GET', '/api/images/x', {})).status).toBe(401);
+  });
+});

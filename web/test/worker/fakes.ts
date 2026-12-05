@@ -7,8 +7,11 @@ import { createD1 } from './d1-sqlite';
 
 export class FakeKV {
   store = new Map<string, { value: ArrayBuffer; metadata?: unknown }>();
+  putCount = 0;
+  deleteCount = 0;
 
   async put(key: string, value: ArrayBuffer | string, opts?: { metadata?: unknown }) {
+    this.putCount++;
     const buf = typeof value === 'string' ? new TextEncoder().encode(value).buffer : value;
     this.store.set(key, { value: buf as ArrayBuffer, metadata: opts?.metadata });
   }
@@ -27,6 +30,7 @@ export class FakeKV {
   }
 
   async delete(key: string) {
+    this.deleteCount++;
     this.store.delete(key);
   }
 
