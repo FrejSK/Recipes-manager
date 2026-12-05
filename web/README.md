@@ -134,8 +134,8 @@ pri preťažení hlavného; prázdny reťazec `""` = bez záložného modelu).
 Hashovanie hesla (PBKDF2, `PASSWORD_ITERATIONS` = 100 000 v `src/worker/crypto.ts`)
 je náročné na CPU a bezplatný plán má limit okolo 10 ms na požiadavku. Cena sa na
 nasadenom Workeri nikdy nemerala, preto ju zmeraj hneď po prvom nasadení a PRED
-tým, než niekoho pozveš: správca si na stránke Účet nastaví heslo, odhlási sa a
-niekoľkokrát sa s ním prihlási; v dashboarde (Workers & Pages, `recepty-web`,
+tým, než niekoho pozveš: správca sa odhlási a niekoľkokrát sa prihlási
+svojím heslom; v dashboarde (Workers & Pages, `recepty-web`,
 Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž
 `PASSWORD_ITERATIONS` a nasaď znova.
 
@@ -181,8 +181,11 @@ správcu.
 2. Raz sa schváľ príkazom (v `web/`; e-mail nahraď svojím):
 
    ```powershell
-   npx.cmd wrangler d1 execute recepty-web --remote --command "UPDATE users SET status = 'approved' WHERE email = 'tvoj@email'"
+   npx.cmd wrangler d1 execute recepty-web --remote --command "UPDATE users SET status = 'approved' WHERE email = lower('tvoj@email')"
    ```
+
+   Najprv sa uisti, že účet je naozaj tvoj (vieš sa s heslom prihlásiť); ak nie,
+   zmaž ho a zaregistruj sa znova, lebo e-maily sa neoverujú.
 
    Prečo takto: web e-maily neoveruje, preto si správcovské práva nemôže
    vybrať cudzí človek, ktorý sa zaregistruje s tvojím e-mailom. Príkaz vie
@@ -191,17 +194,24 @@ správcu.
    (založí predvolené kategórie) a v menu pribudne Používatelia: tu schvaľuješ,
    zamietaš a blokuješ žiadosti a vieš vytvoriť odkaz na nové heslo (platí
    24 hodín a len raz).
-4. Pred pozvaním ďalších ľudí urob meranie CPU (K5) a potom prípadne uprav
+4. Prvé hashovanie hesla sa teraz robí pri tvojej registrácii a prihlásení.
+   Ak registrácia alebo prihlásenie skončí všeobecnou chybou, pozri čas CPU v
+   Metrics; ak sa dosiahol limit, zníž `PASSWORD_ITERATIONS` v
+   `src/worker/crypto.ts`, nasaď znova, zmaž svoj riadok (príkaz DELETE nižšie)
+   a zaregistruj sa znova.
+5. Pred pozvaním ďalších ľudí urob meranie CPU (K5) a potom prípadne uprav
    limity (K4).
 
 Ak sa s tvojím e-mailom zaregistroval niekto iný skôr, zmaž jeho riadok
-(`npx.cmd wrangler d1 execute recepty-web --remote --command "DELETE FROM users WHERE email = 'tvoj@email'"`)
+(`npx.cmd wrangler d1 execute recepty-web --remote --command "DELETE FROM users WHERE email = lower('tvoj@email')"`)
 a zaregistruj sa sám.
 
 ## Zmena správcu
 
 Zmeň `ADMIN_EMAIL` v `web/wrangler.toml` a znova nasaď (`npm.cmd run deploy -w web`).
-Účet nového správcu musí byť schválený: starý správca ho schváli v zozname
+Skôr než ho schváliš alebo prepneš `ADMIN_EMAIL`, over, že účet je naozaj jeho
+(vie sa prihlásiť svojím heslom); ak nie, zmaž ho a nech sa zaregistruje znova,
+lebo e-maily sa neoverujú. Účet nového správcu musí byť schválený: starý správca ho schváli v zozname
 Používatelia, alebo ho schváliš rovnakým príkazom ako v Prvom prihlásení
 správcu. Starý účet o práva správcu príde hneď po nasadení.
 

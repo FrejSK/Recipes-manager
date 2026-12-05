@@ -105,7 +105,6 @@ it('shows a network error message when fetch throws', async () => {
   expect(await screen.findByText('Nepodarilo sa spojiť so serverom.')).toBeInTheDocument();
 });
 
-
 it('redirects an approved user away from the login page', async () => {
   mockFetch({ 'GET /api/me': () => jsonResponse(baseMe) });
   renderAt('/prihlasenie');

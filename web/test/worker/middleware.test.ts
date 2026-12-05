@@ -65,7 +65,13 @@ describe('middleware', () => {
     },
   );
 
-it('ne-admin na requireAdmin → 403, schválený admin → 200', async () => {    const { env } = makeEnv();    const user = await signIn(env, { email: 'x@example.com' });    const admin = await signIn(env, { email: 'admin@example.com' });    expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie: user.cookie })).status).toBe(403);    expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie: admin.cookie })).status).toBe(200);  });
+  it('ne-admin na requireAdmin → 403, schválený admin → 200', async () => {
+    const { env } = makeEnv();
+    const user = await signIn(env, { email: 'x@example.com' });
+    const admin = await signIn(env, { email: 'admin@example.com' });
+    expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie: user.cookie })).status).toBe(403);
+    expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie: admin.cookie })).status).toBe(200);
+  });
 
   it('po obnovení session sa znova nastaví cookie sid', async () => {
     const { env } = makeEnv();

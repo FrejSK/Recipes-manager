@@ -14,7 +14,8 @@ describe('manual SQL approval', () => {
   it('login finishes the approval: approved_at set, 7 default categories, admin rights', async () => {
     const { env } = makeEnv();
     env.ADMIN_EMAIL = ADMIN;
-    const app = createApp();
+    const now = new Date('2026-12-05T12:00:00.000Z');
+    const app = createApp({ now: () => now });
     const u = await signIn(env, { email: ADMIN, password: 'password1', manuallyApproved: true });
     expect(await n(env, 'SELECT COUNT(*) AS n FROM categories WHERE user_id = ?', u.user.id)).toBe(0);
     const res = await call(app, env, 'POST', '/api/auth/login', { json: { email: ADMIN, password: 'password1' } });
@@ -23,7 +24,7 @@ describe('manual SQL approval', () => {
     const row = await env.DB.prepare('SELECT approved_at FROM users WHERE id = ?')
       .bind(u.user.id)
       .first<{ approved_at: string | null }>();
-    expect(row?.approved_at).not.toBeNull();
+    expect(row?.approved_at).toBe(now.toISOString());
     expect(await n(env, 'SELECT COUNT(*) AS n FROM categories WHERE user_id = ?', u.user.id)).toBe(7);
   });
 
@@ -45,6 +46,18 @@ describe('manual SQL approval', () => {
       .bind(u.user.id)
       .first<{ approved_at: string }>();
     expect(second?.approved_at).toBe(first?.approved_at);
+  });
+
+  it('two simultaneous first requests seed the default categories exactly once', async () => {
+    const { env } = makeEnv();
+    env.ADMIN_EMAIL = ADMIN;
+    const app = createApp();
+    const u = await signIn(env, { email: ADMIN, manuallyApproved: true });
+    await Promise.all([
+      call(app, env, 'GET', '/api/me', { cookie: u.cookie }),
+      call(app, env, 'GET', '/api/me', { cookie: u.cookie }),
+    ]);
+    expect(await n(env, 'SELECT COUNT(*) AS n FROM categories WHERE user_id = ?', u.user.id)).toBe(7);
   });
 
   it('pending account with ADMIN_EMAIL is not admin and gets 403 on the admin API', async () => {

@@ -148,6 +148,12 @@ export function toMe(user: UserRow, adminEmail: string, pendingCount: number): M
  */
 export async function finishManualApproval(db: D1Database, user: UserRow, now: Date): Promise<UserRow> {
   if (user.status !== 'approved' || user.approvedAt !== null) return user;
-  await approveUser(db, user, now);
-  return { ...user, approvedAt: now.toISOString() };
+  const at = now.toISOString();
+  // Claim atomically: of several simultaneous first requests only one finishes the approval.
+  const claim = await db
+    .prepare("UPDATE users SET approved_at = ? WHERE id = ? AND status = 'approved' AND approved_at IS NULL")
+    .bind(at, user.id)
+    .run();
+  if (claim.meta.changes === 1) await seedDefaultCategories(db, user.id);
+  return { ...user, approvedAt: at };
 }
