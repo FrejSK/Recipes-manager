@@ -7,8 +7,11 @@ export function setPendingDraft(d: RecipeDraft): void {
   pending = d;
 }
 
-export function takePendingDraft(): RecipeDraft | null {
-  const d = pending;
+/** Non-consuming read (safe under StrictMode double effects); call clearPendingDraft once it is no longer needed. */
+export function peekPendingDraft(): RecipeDraft | null {
+  return pending;
+}
+
+export function clearPendingDraft(): void {
   pending = null;
-  return d;
 }

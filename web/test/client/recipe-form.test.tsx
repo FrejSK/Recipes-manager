@@ -3,12 +3,13 @@ import type { Category, Recipe } from '@recipes/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 
 import IngredientsEditor from '../../src/client/components/IngredientsEditor';
 import RecipeForm from '../../src/client/components/RecipeForm';
 import { emptyDraft, type RecipeDraft } from '../../src/client/lib/draft';
-import { setPendingDraft } from '../../src/client/lib/draft-store';
+import { peekPendingDraft, setPendingDraft } from '../../src/client/lib/draft-store';
 import type { FormGroup } from '../../src/client/lib/form-state';
 import RecipeEditorPage from '../../src/client/pages/RecipeEditorPage';
 import { jsonResponse, mockFetch } from './helpers';
@@ -18,12 +19,14 @@ const cats: Category[] = [
   { id: 'c2', name: 'Hlavné jedlá', sortOrder: 1 },
 ];
 
-const createObjectURL = vi.fn(() => 'blob:preview');
-const revokeObjectURL = vi.fn();
+let createObjectURL: MockInstance<(obj: Blob | MediaSource) => string>;
+let revokeObjectURL: MockInstance<(url: string) => void>;
 beforeEach(() => {
-  createObjectURL.mockClear();
-  revokeObjectURL.mockClear();
-  Object.assign(URL, { createObjectURL, revokeObjectURL });
+  // jsdom has no object URLs; define them first so they can be spied on.
+  URL.createObjectURL ??= () => '';
+  URL.revokeObjectURL ??= () => {};
+  createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+  revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -193,4 +196,42 @@ it('creating sends POST, using a pending imported draft', async () => {
   expect(await screen.findByText('Detail')).toBeInTheDocument();
   const payload = JSON.parse((sent!.body as FormData).get('recipe') as string);
   expect(payload.photo).toEqual({ kind: 'remote', url: 'https://x/p.jpg' });
+});
+
+it('keeps an imported draft under StrictMode and clears the store only after a successful save', async () => {
+  const user = userEvent.setup();
+  mockFetch({
+    'GET /api/categories': () => jsonResponse(cats),
+    'POST /api/recipes': () => jsonResponse({ ...stored, id: 'new' }, 201),
+  });
+  setPendingDraft({ ...emptyDraft(), title: 'Z importu' });
+  render(
+    <StrictMode>
+      <MemoryRouter initialEntries={['/novy']}>
+        <Routes>
+          <Route path="/recept/:id" element={<p>Detail</p>} />
+          <Route path="/novy" element={<RecipeEditorPage />} />
+        </Routes>
+      </MemoryRouter>
+    </StrictMode>,
+  );
+  expect(await screen.findByLabelText('Názov', { selector: 'input' })).toHaveValue('Z importu');
+  expect(peekPendingDraft()).not.toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Uložiť' }));
+  expect(await screen.findByText('Detail')).toBeInTheDocument();
+  expect(peekPendingDraft()).toBeNull();
+});
+
+it('revokes preview URLs of imported source images when the page unmounts', async () => {
+  mockFetch({ 'GET /api/categories': () => jsonResponse(cats) });
+  setPendingDraft({
+    ...emptyDraft(), title: 'Z importu',
+    sourceImages: [{ kind: 'file', file: new Blob(['x']), previewUrl: 'blob:src' }],
+  });
+  const { unmount } = renderPage('/novy');
+  await screen.findByAltText('Originál');
+  expect(revokeObjectURL).not.toHaveBeenCalled();
+  unmount();
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:src');
+  setPendingDraft(emptyDraft());
 });

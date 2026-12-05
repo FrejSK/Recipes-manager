@@ -40,14 +40,20 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
     return () => urls.forEach((u) => URL.revokeObjectURL(u));
   }, []);
 
+  const releasePhoto = () => {
+    if (f.photo?.kind !== 'file') return;
+    created.current.delete(f.photo.previewUrl);
+    URL.revokeObjectURL(f.photo.previewUrl);
+  };
+
   const dropPhoto = () => {
-    if (f.photo?.kind === 'file' && created.current.delete(f.photo.previewUrl)) URL.revokeObjectURL(f.photo.previewUrl);
+    releasePhoto();
     set('photo', null);
   };
 
   const pickPhoto = (file: File | undefined) => {
     if (!file) return;
-    if (f.photo?.kind === 'file' && created.current.delete(f.photo.previewUrl)) URL.revokeObjectURL(f.photo.previewUrl);
+    releasePhoto();
     const ref = fileRef(file);
     if (ref.kind === 'file') created.current.add(ref.previewUrl);
     set('photo', ref);

@@ -9,7 +9,7 @@ import {
   validateDraft,
   type RecipeDraft,
 } from '../../src/client/lib/draft';
-import { takePendingDraft, setPendingDraft } from '../../src/client/lib/draft-store';
+import { clearPendingDraft, peekPendingDraft, setPendingDraft } from '../../src/client/lib/draft-store';
 import { fromFormState, newGroup, newIngredient, newStep, toFormState } from '../../src/client/lib/form-state';
 import { parseAmount, parseInteger } from '../../src/client/lib/parse-amount';
 
@@ -75,7 +75,8 @@ describe('toFormState / fromFormState', () => {
 
 describe('draft helpers', () => {
   it('extractedToDraft maps categories, photo and file sources', () => {
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }));
+    URL.createObjectURL ??= () => '';
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     const res: ExtractResponse = {
       recipe: {
         title: 'Kapustnica', servings: 6, prepMinutes: null, cookMinutes: null, totalMinutes: null,
@@ -89,7 +90,7 @@ describe('draft helpers', () => {
     expect(d.photo).toEqual({ kind: 'remote', url: 'https://x.sk/p.jpg' });
     expect(d.sourceImages).toEqual([{ kind: 'file', file: blob, previewUrl: 'blob:x' }]);
     expect(d.ingredientGroups).toEqual([{ name: null, items: [] }]);
-    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('recipeToDraft turns image ids into stored refs', () => {
@@ -107,11 +108,13 @@ describe('draft helpers', () => {
     expect(validateDraft({ ...emptyDraft(), title: 'A' })).toBeNull();
   });
 
-  it('draft store hands the draft over once', () => {
+  it('draft store keeps the draft until cleared', () => {
     const d = { ...emptyDraft(), title: 'Z' };
     setPendingDraft(d);
-    expect(takePendingDraft()).toBe(d);
-    expect(takePendingDraft()).toBeNull();
+    expect(peekPendingDraft()).toBe(d);
+    expect(peekPendingDraft()).toBe(d);
+    clearPendingDraft();
+    expect(peekPendingDraft()).toBeNull();
   });
 });
 
