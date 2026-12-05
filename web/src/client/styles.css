@@ -1167,3 +1167,59 @@ button.add-card:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Inline category management ---------- */
+.chips-block .chips {
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.chips-block .error {
+  margin: 0 0 12px;
+}
+
+button.chip.chip-new {
+  color: var(--accent-text);
+  border-style: dashed;
+}
+
+.chip-edit,
+.chip-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding-left: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+}
+
+.chip-edit-name {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.chip-edit .icon-button,
+.chip-input .icon-button {
+  background: none;
+  border-color: transparent;
+  border-radius: 999px;
+}
+
+.chip-edit .icon-button:hover,
+.chip-input .icon-button:hover {
+  background: var(--surface-2);
+}
+
+.chip-input {
+  padding-left: 4px;
+}
+
+.chip-input input {
+  width: 11rem;
+  max-width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+}

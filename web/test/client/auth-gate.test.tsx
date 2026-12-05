@@ -69,7 +69,7 @@ it('shows the users link with the pending count to admins only', async () => {
 
   mockFetch({ 'GET /api/me': () => jsonResponse(baseMe) });
   renderAt('/');
-  expect(await screen.findByRole('link', { name: 'Kategórie' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Účet' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Používatelia/ })).not.toBeInTheDocument();
 });
 

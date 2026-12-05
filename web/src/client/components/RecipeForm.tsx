@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { ApiError } from '../api';
 import { fileRef, validateDraft, type ImageRef, type RecipeDraft } from '../lib/draft';
 import { fromFormState, toFormState, type FormState } from '../lib/form-state';
+import { useCategories } from '../lib/categories';
 import { errorMessage } from '../lib/messages';
 import { compressForStorage } from '../lib/prepare-images';
+import CategoryNameInput from './CategoryNameInput';
 import ImageRefView from './ImageRefView';
 import IngredientsEditor from './IngredientsEditor';
 import StepsEditor from './StepsEditor';
@@ -34,6 +36,8 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
   const [f, setF] = useState<FormState>(() => toFormState(initial));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const cats = useCategories(categories);
+  const [addingCategory, setAddingCategory] = useState(false);
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setF((prev) => ({ ...prev, [key]: value }));
 
   const dropPhoto = () => set('photo', null);
@@ -96,7 +100,7 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
 
       <h2>Kategórie</h2>
       <div className="chips">
-        {categories.map((c) => (
+        {cats.categories.map((c) => (
           <button
             key={c.id}
             type="button"
@@ -107,7 +111,36 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
             {c.name}
           </button>
         ))}
+        {addingCategory ? (
+          <CategoryNameInput
+            label="Nová kategória"
+            onSubmit={async (name) => {
+              const created = await cats.create(name);
+              if (!created) return false;
+              setF((prev) => ({ ...prev, categoryIds: [...prev.categoryIds, created.id] }));
+              setAddingCategory(false);
+              return true;
+            }}
+            onCancel={() => setAddingCategory(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            className="chip chip-new"
+            onClick={() => {
+              cats.clearError();
+              setAddingCategory(true);
+            }}
+          >
+            + Nová kategória
+          </button>
+        )}
       </div>
+      {cats.error && (
+        <p className="error" role="alert">
+          {cats.error}
+        </p>
+      )}
 
       <h2>Suroviny</h2>
       <IngredientsEditor groups={f.groups} onChange={(g) => set('groups', g)} />

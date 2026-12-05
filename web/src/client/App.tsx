@@ -4,7 +4,6 @@ import { AuthGate, AuthProvider, useMe } from './auth';
 import Layout from './components/Layout';
 import AccountPage from './pages/AccountPage';
 import AddPage from './pages/AddPage';
-import CategoriesPage from './pages/CategoriesPage';
 import ImportPage from './pages/ImportPage';
 import LoginPage from './pages/LoginPage';
 import RecipeDetailPage from './pages/RecipeDetailPage';
@@ -36,7 +35,7 @@ export function AppRoutes() {
         <Route path="/novy" element={<RecipeEditorPage />} />
         <Route path="/pridat" element={<AddPage />} />
         <Route path="/citam" element={<ImportPage />} />
-        <Route path="/kategorie" element={<CategoriesPage />} />
+        <Route path="/kategorie" element={<Navigate to="/" replace />} />
         <Route path="/ucet" element={<AccountPage />} />
         <Route
           path="/pouzivatelia"

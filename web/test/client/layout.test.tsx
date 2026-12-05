@@ -32,7 +32,7 @@ it('renders one navigation whose icons are decorative, with the users item for a
   const names = within(nav)
     .getAllByRole('link')
     .map((a) => a.textContent);
-  expect(names).toEqual(['Recepty', 'Kategórie', 'Účet', 'Používatelia']);
+  expect(names).toEqual(['Recepty', 'Účet', 'Používatelia']);
   expect(within(nav).getByRole('link', { name: 'Používatelia' })).toHaveAttribute('href', '/pouzivatelia');
   for (const svg of nav.querySelectorAll('svg')) expect(svg).toHaveAttribute('aria-hidden', 'true');
   expect(screen.getAllByRole('navigation')).toHaveLength(1);
@@ -42,6 +42,6 @@ it('renders one navigation whose icons are decorative, with the users item for a
 it('leaves the users item out of the navigation for non-admins', async () => {
   renderHome(baseMe);
   const nav = await screen.findByRole('navigation');
-  expect(within(nav).getAllByRole('link')).toHaveLength(3);
+  expect(within(nav).getAllByRole('link')).toHaveLength(2);
   expect(within(nav).queryByRole('link', { name: /Používatelia/ })).not.toBeInTheDocument();
 });

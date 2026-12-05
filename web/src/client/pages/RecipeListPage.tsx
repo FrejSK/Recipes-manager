@@ -1,24 +1,23 @@
-import { filterRecipes, type Category, type Recipe } from '@recipes/core';
+import { filterRecipes, type Recipe } from '@recipes/core';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { api } from '../api';
 import CategoryChips from '../components/CategoryChips';
+import { useCategories } from '../lib/categories';
 
 export default function RecipeListPage() {
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const cats = useCategories();
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api<Recipe[]>('/api/recipes'), api<Category[]>('/api/categories')])
-      .then(([r, c]) => {
-        if (cancelled) return;
-        setRecipes(r);
-        setCategories(c);
+    api<Recipe[]>('/api/recipes')
+      .then((r) => {
+        if (!cancelled) setRecipes(r);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -64,7 +63,7 @@ export default function RecipeListPage() {
           Pridať recept
         </Link>
       </div>
-      <CategoryChips categories={categories} selected={categoryId} onSelect={setCategoryId} />
+      <CategoryChips cats={cats} selected={categoryId} onSelect={setCategoryId} />
       {recipes.length === 0 ? (
         <p className="empty">Zatiaľ tu nie sú žiadne recepty.</p>
       ) : visible.length === 0 ? (

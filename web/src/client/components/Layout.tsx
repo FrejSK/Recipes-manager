@@ -47,15 +47,6 @@ export default function Layout() {
               </NavIcon>
               <span className="nav-label">Recepty</span>
             </NavLink>
-            <NavLink to="/kategorie">
-              <NavIcon>
-                <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
-                <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
-                <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
-                <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
-              </NavIcon>
-              <span className="nav-label">Kategórie</span>
-            </NavLink>
             <NavLink to="/ucet">
               <NavIcon>
                 <circle cx="12" cy="8" r="4" />

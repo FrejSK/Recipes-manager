@@ -121,6 +121,6 @@ it('reset page: success posts token and password, then goes home', async () => {
   await user.type(await screen.findByLabelText('Nové heslo'), 'heslo-jedna');
   await user.type(screen.getByLabelText('Zopakuj heslo'), 'heslo-jedna');
   await user.click(screen.getByRole('button', { name: 'Nastaviť heslo' }));
-  expect(await screen.findByRole('link', { name: 'Kategórie' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Účet' })).toBeInTheDocument();
   expect(body).toEqual({ token: 'tok123', password: 'heslo-jedna' });
 });

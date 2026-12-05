@@ -120,7 +120,7 @@ it('non-admin is redirected away', async () => {
     'GET /api/categories': () => jsonResponse([]),
   });
   renderUsers();
-  expect(await screen.findByRole('link', { name: 'Kategórie' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Účet' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: /Schválení/ })).toBeNull();
 });
 
