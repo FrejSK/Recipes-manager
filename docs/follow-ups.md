@@ -45,3 +45,35 @@ Stav k 2026-11-24, vetva `feature/recipes-app`. Od 2026-11-25 server namiesto Cl
 **Ostatné**
 - Ikona aplikácie je zatiaľ predvolená z Expo.
 - iOS je druhá fáza (Apple Developer účet, TestFlight).
+
+## Web
+
+Stav k 2026-12-05, vetva `feature/web-app`: webová verzia (`web/`, Worker `recepty-web`) je implementovaná a pokrytá automatickými testami. Nenasadená. Postup je v [web/README.md](../web/README.md).
+
+### Kroky pre vývojára (K1 až K5)
+
+- [ ] **K1: D1 a KV.** `npx.cmd wrangler d1 create recepty-web` a `npx.cmd wrangler kv namespace create IMAGES`; vypísané `id` zapíš do `web/wrangler.toml`.
+- [ ] **K2: Google Cloud.** Projekt, OAuth consent screen *External*, rozsahy `openid email profile`, stav *In production* (nie *Testing*). OAuth klient *Web application* s návratovými adresami `https://recepty-web.<účet>.workers.dev/api/auth/google/callback` a `http://localhost:5173/api/auth/google/callback`.
+- [ ] **K3: Tajné hodnoty.** `npx.cmd wrangler secret put` pre `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `EXTRACT_APP_TOKEN` (rovnaký ako `APP_TOKEN` v `recepty-extract`). Rovnaké hodnoty do `web/.dev.vars`. V `web/wrangler.toml` nastav `ADMIN_EMAIL`.
+- [ ] **K4: Spoločný limit.** Zváž zvýšenie `DAILY_LIMIT` v `server/wrangler.toml` (napr. na 200) a nové nasadenie `recepty-extract`.
+- [ ] **K5: CPU pri hesle.** Po nasadení sa niekoľkokrát prihlás heslom a v dashboarde (Workers, `recepty-web`, Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž `PASSWORD_ITERATIONS` (napr. na 50 000) a nasaď znova; staré hashe fungujú ďalej.
+- [ ] **Nasadenie.** `npm.cmd run db:migrate:remote -w web`, potom `npm.cmd run deploy -w web`.
+
+### Ručná skúška (lokálne aj po nasadení)
+
+Lokálne: `web/.dev.vars` so skutočnými Google kľúčmi a `ADMIN_EMAIL`, `npm.cmd run db:migrate:local -w web`, `npm.cmd run dev -w web` (`http://localhost:5173`) a súbežne `npm.cmd run dev -w server` (bez neho nefunguje AI import).
+
+Automatická lokálna skúška (health, registrácia, `/api/me`, SPA) už prebehla bez Google kľúčov; ostatné treba prejsť ručne:
+
+- [ ] Admin sa prihlási cez Google (e-mail = `ADMIN_EMAIL`) a vidí správu používateľov.
+- [ ] V inom prehliadači (alebo súkromnom okne) sa zaregistruje druhý účet heslom; vidí „Čakáš na schválenie. Daj vedieť správcovi.“.
+- [ ] Admin druhý účet schváli; druhý účet po obnovení vidí zoznam receptov a predvolené kategórie.
+- [ ] Druhý účet vytvorí recept ručne s fotkou, uloží, upraví (zmení text aj fotku) a zmaže; fotka sa po zmazaní nenačíta.
+- [ ] Import z textu: vložený text receptu sa rozpozná a recept sa dá uložiť (so spusteným lokálnym `server/`).
+- [ ] Import zo screenshotov a z odkazu (fotka z odkazu sa stiahne; ak sa nedá, recept sa uloží bez fotky).
+- [ ] Admin druhý účet zablokuje; druhý účet je pri najbližšej požiadavke odhlásený a vidí „Prístup bol zamietnutý.“.
+- [ ] Admin vytvorí odkaz na nové heslo; odkaz funguje raz (druhé použitie ukáže chybu) a po nastavení hesla sú ostatné sessions zrušené.
+- [ ] Zmena hesla v časti Účet; pripojenie Google k existujúcemu účtu s rovnakým e-mailom.
+- [ ] Nahrávanie obrázkov v skutočnom prehliadači: malé PNG, veľká fotka z mobilu (viac ako 5 MB pôvodne; po zmenšení sa musí uložiť) a súbor HEIC (iPhone). Over, že každý sa zobrazí a pri HEIC buď prebehne konverzia, alebo je zrozumiteľná chyba.
+- [ ] Rozloženie na mobilnej šírke aj na počítači (jeden stĺpec, max. 720 px).
+- [ ] Po nasadení: sledovanie KV zápisov (1 000 za deň) a CPU v dashboarde.
