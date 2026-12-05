@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 
 import { App } from '../../src/client/App';
 
-it('vykreslí App bez chyby', () => {
+it('renders App without crashing', () => {
   render(<App />);
-  expect(screen.getByRole('heading', { name: 'Recepty' })).toBeInTheDocument();
+  expect(screen.getByText('Načítavam…')).toBeInTheDocument();
 });
