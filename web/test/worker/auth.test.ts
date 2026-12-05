@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../src/worker/app';
+import { PASSWORD_ITERATIONS } from '../../src/worker/crypto';
 import { makeEnv } from './fakes';
 import { call, signIn } from './helpers';
 
@@ -96,6 +97,26 @@ describe('register', () => {
 });
 
 describe('login', () => {
+  it('re-hashes a password stored with an outdated iteration count', async () => {
+    const { env } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env, { email: 'old@example.com', password: 'password1' });
+    const read = () =>
+      env.DB.prepare('SELECT password_hash AS h FROM users WHERE id = ?').bind(u.user.id).first<{ h: string }>();
+    expect((await read())!.h.startsWith('pbkdf2-sha256$1000$')).toBe(true);
+    const res = await call(app, env, 'POST', '/api/auth/login', {
+      json: { email: 'old@example.com', password: 'password1' },
+    });
+    expect(res.status).toBe(200);
+    const after = (await read())!.h;
+    expect(after.startsWith(`pbkdf2-sha256$${PASSWORD_ITERATIONS}$`)).toBe(true);
+    const again = await call(app, env, 'POST', '/api/auth/login', {
+      json: { email: 'old@example.com', password: 'password1' },
+    });
+    expect(again.status).toBe(200);
+    expect((await read())!.h).toBe(after);
+  });
+
   it('rejects wrong password, unknown e-mail and Google-only accounts identically', async () => {
     const { env } = makeEnv();
     await signIn(env, { email: 'p@x.sk', password: 'password1' });

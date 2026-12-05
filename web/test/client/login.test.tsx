@@ -65,6 +65,7 @@ it('shows the invalid credentials message', async () => {
 
 it.each([
   ['too_many_attempts', 429, 'Priveľa pokusov. Skús to o 15 minút.'],
+  ['bad_request', 400, 'Skontroluj e-mail a meno.'],
   ['weak_password', 400, 'Heslo musí mať aspoň 8 znakov.'],
   ['internal', 500, 'Niečo sa pokazilo. Skús to znova.'],
 ])('maps %s to a Slovak message', async (code, status, text) => {

@@ -65,12 +65,14 @@ export default function RecipeListPage() {
       <CategoryChips categories={categories} selected={categoryId} onSelect={setCategoryId} />
       {recipes.length === 0 ? (
         <p>Zatiaľ tu nie sú žiadne recepty.</p>
+      ) : visible.length === 0 ? (
+        <p>Nič sa nenašlo.</p>
       ) : (
         <ul className="recipe-list">
           {visible.map((r) => (
             <li key={r.id}>
               <Link to={`/recept/${r.id}`} className="recipe-row">
-                {r.photo ? <img src={`/api/images/${r.photo}`} alt="" className="recipe-thumb" /> : null}
+                {r.photo ? <img src={`/api/images/${r.photo}`} alt="" className="recipe-thumb" loading="lazy" decoding="async" /> : null}
                 <span>{r.title}</span>
               </Link>
             </li>

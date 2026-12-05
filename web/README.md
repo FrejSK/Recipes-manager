@@ -119,14 +119,24 @@ Okrem toho platí spoločný denný limit `DAILY_LIMIT` v `recepty-extract`. Ak 
 web viac používateľov, zváž jeho zvýšenie v `server/wrangler.toml` (napr. na
 200) a nové nasadenie `recepty-extract` (`npm.cmd run deploy -w server`).
 
-### K5: Čas CPU pri hesle
+Keď sa spoločný `DAILY_LIMIT` vyčerpá, webovým používateľom sa tiež zobrazí
+správa „Dnes si už načítal veľa receptov“ (a ich vlastný počet sa aj tak
+započíta).
 
-Hashovanie hesla (PBKDF2) je náročné na CPU a bezplatný plán má limit okolo
-10 ms na požiadavku. Po nasadení sa niekoľkokrát prihlás heslom a v dashboarde
-(Workers & Pages, `recepty-web`, Metrics/Logs) skontroluj čas CPU. Ak prihlásenia
-zlyhávajú pre limit CPU, zníž `PASSWORD_ITERATIONS` v `src/worker/crypto.ts`
-(napr. na 50 000) a nasaď znova. Staré hashe fungujú ďalej, lebo počet iterácií
-je uložený priamo v hashi.
+### K5: Čas CPU pri hesle (zmeraj hneď po prvom nasadení)
+
+Hashovanie hesla (PBKDF2, `PASSWORD_ITERATIONS` = 100 000 v `src/worker/crypto.ts`)
+je náročné na CPU a bezplatný plán má limit okolo 10 ms na požiadavku. Cena sa na
+nasadenom Workeri nikdy nemerala, preto ju zmeraj hneď po prvom nasadení a PRED
+tým, než niekoho pozveš: správca si na stránke Účet nastaví heslo, odhlási sa a
+niekoľkokrát sa s ním prihlási; v dashboarde (Workers & Pages, `recepty-web`,
+Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž
+`PASSWORD_ITERATIONS` a nasaď znova.
+
+Zníženie konštanty nezlacní overenie už uložených hashov (počet iterácií je
+uložený v hashi). Existujúci používatelia sa preto prehashujú automaticky pri
+najbližšom úspešnom prihlásení. Ak sa prihlásenie pre limit CPU nedokončí vôbec,
+správca takému používateľovi pošle „Odkaz na nové heslo“.
 
 ## Prvé nasadenie
 
@@ -157,7 +167,7 @@ práv správcu.
 
 Zmeň `ADMIN_EMAIL` v `web/wrangler.toml` a znova nasaď (`npm.cmd run deploy -w web`).
 Nový správca sa musí prihlásiť cez Google s týmto e-mailom. Starý účet o práva
-správcu prichádza hneď po nasadení.
+správcu príde hneď po nasadení.
 
 ## Sledovanie limitov
 
@@ -166,6 +176,8 @@ Bezplatný plán má tieto limity; pozri ich občas v dashboarde Cloudflare
 
 - KV (fotky): 1 GB a 1 000 zápisov a 1 000 zmazaní denne. Každá nová fotka je
   jeden zápis, takže pri hromadnom importe receptov sa limit dá vyčerpať.
+- KV: aj počítadlo `LIMITS` v `recepty-extract` zapisuje do KV raz za každý
+  import (z mobilu aj z webu), takže sa o 1 000 zápisov denne delí s fotkami.
 - D1: 5 GB a 100 000 zápisov denne (pre malú skupinu používateľov s rezervou).
 - Worker: približne 10 ms CPU na požiadavku (pozri K5).
 - Žiadosti o import: 20 na používateľa za deň a spoločný limit v `recepty-extract`.

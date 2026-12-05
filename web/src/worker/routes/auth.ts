@@ -7,7 +7,7 @@ import { apiError } from '../http';
 import { clearLoginFailures, isLoginLocked, recordLoginFailure } from '../limits';
 import { requireUser } from '../middleware';
 import { clearSessionCookie, createSession, deleteSession, sessionCookie } from '../sessions';
-import { findUserByEmail, findUserById, insertUser, isAdmin, toMe, type UserRow } from '../users-repo';
+import { findUserByEmail, findUserById, insertUser, isAdmin, rehashIfOutdated, toMe, type UserRow } from '../users-repo';
 
 const registerSchema = z.object({
   email: z.string().transform(normalizeEmail).pipe(z.string().max(254).email()),
@@ -85,6 +85,7 @@ export function registerAuthRoutes(app: Hono<AppEnv>): void {
       return apiError(c, 'invalid_credentials', 401);
     }
     await clearLoginFailures(db, email);
+    await rehashIfOutdated(db, user, password);
     const token = await createSession(db, user.id, now);
     c.header('Set-Cookie', sessionCookie(token, now), { append: true });
     return c.json(await meFor(db, user, c.env.ADMIN_EMAIL), 200);

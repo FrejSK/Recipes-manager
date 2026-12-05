@@ -53,6 +53,29 @@ it('searches ignoring diacritics', async () => {
   );
 });
 
+it('shows a no-match message when the filter matches nothing', async () => {
+  mockFetch({
+    'GET /api/recipes': () => jsonResponse(recipes),
+    'GET /api/categories': () => jsonResponse(cats),
+  });
+  renderList();
+  await screen.findByText('Kapustnica');
+  await userEvent.type(screen.getByLabelText('Hľadať'), 'zzzz');
+  expect(screen.getByText('Nič sa nenašlo.')).toBeInTheDocument();
+  expect(screen.queryByText('Zatiaľ tu nie sú žiadne recepty.')).not.toBeInTheDocument();
+});
+
+it('lazy-loads thumbnails', async () => {
+  mockFetch({
+    'GET /api/recipes': () => jsonResponse(recipes),
+    'GET /api/categories': () => jsonResponse(cats),
+  });
+  renderList();
+  const img = (await screen.findByRole('link', { name: 'Hovädzí guláš' })).querySelector('img');
+  expect(img).toHaveAttribute('loading', 'lazy');
+  expect(img).toHaveAttribute('decoding', 'async');
+});
+
 it('filters by category tab', async () => {
   mockFetch({
     'GET /api/recipes': () => jsonResponse(recipes),

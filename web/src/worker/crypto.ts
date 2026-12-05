@@ -65,6 +65,14 @@ export async function verifyPassword(password: string, stored: string): Promise<
   }
 }
 
+/** Iteration count stored in a password hash, or null if the hash is malformed. */
+export function hashIterations(stored: string): number | null {
+  const parts = stored.split('$');
+  if (parts.length !== 4 || parts[0] !== PREFIX || !/^[0-9]+$/.test(parts[1])) return null;
+  const n = Number(parts[1]);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
 export function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return toB64(bytes).split('+').join('-').split('/').join('_').split('=').join('');

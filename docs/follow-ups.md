@@ -52,11 +52,11 @@ Stav k 2026-12-05, vetva `feature/web-app`: webová verzia (`web/`, Worker `rece
 
 ### Kroky pre vývojára (K1 až K5)
 
+- [ ] **K5 (urob ako prvé po nasadení, pred pozvaním ľudí): CPU pri hesle.** Hneď po prvom nasadení si správca nastaví heslo na stránke Účet, odhlási sa a prihlási sa s ním niekoľkokrát; v dashboarde (Workers, `recepty-web`, Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž `PASSWORD_ITERATIONS` a nasaď znova. Existujúci používatelia sa prehashujú automaticky pri najbližšom úspešnom prihlásení; ak sa prihlásenie pre limit CPU nedokončí vôbec, správca pošle „Odkaz na nové heslo“. Podrobnosti: web/README.md, K5.
 - [ ] **K1: D1 a KV.** `npx.cmd wrangler d1 create recepty-web` a `npx.cmd wrangler kv namespace create IMAGES`; vypísané `id` zapíš do `web/wrangler.toml`.
 - [ ] **K2: Google Cloud.** Projekt, OAuth consent screen *External*, rozsahy `openid email profile`, stav *In production* (nie *Testing*). OAuth klient *Web application* s návratovými adresami `https://recepty-web.<účet>.workers.dev/api/auth/google/callback` a `http://localhost:5173/api/auth/google/callback`.
 - [ ] **K3: Tajné hodnoty.** `npx.cmd wrangler secret put` pre `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `EXTRACT_APP_TOKEN` (rovnaký ako `APP_TOKEN` v `recepty-extract`). Rovnaké hodnoty do `web/.dev.vars`. V `web/wrangler.toml` nastav `ADMIN_EMAIL`.
 - [ ] **K4: Spoločný limit.** Zváž zvýšenie `DAILY_LIMIT` v `server/wrangler.toml` (napr. na 200) a nové nasadenie `recepty-extract`.
-- [ ] **K5: CPU pri hesle.** Po nasadení sa niekoľkokrát prihlás heslom a v dashboarde (Workers, `recepty-web`, Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž `PASSWORD_ITERATIONS` (napr. na 50 000) a nasaď znova; staré hashe fungujú ďalej.
 - [ ] **Nasadenie.** `npm.cmd run db:migrate:remote -w web`, potom `npm.cmd run deploy -w web`.
 
 ### Ručná skúška (lokálne aj po nasadení)

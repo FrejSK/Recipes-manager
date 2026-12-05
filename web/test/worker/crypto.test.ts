@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hashIterations,
   hashPassword,
   normalizeEmail,
   randomToken,
@@ -13,6 +14,11 @@ describe('password hashing', () => {
     const h = await hashPassword('correct horse');
     expect(h.startsWith('pbkdf2-sha256$100000$')).toBe(true);
     expect(await verifyPassword('correct horse', h)).toBe(true);
+  });
+  it('reads the iteration count from a stored hash', async () => {
+    expect(hashIterations(await hashPassword('x', 1234))).toBe(1234);
+    expect(hashIterations('garbage')).toBeNull();
+    expect(hashIterations('pbkdf2-sha256$abc$s$h')).toBeNull();
   });
   it('rejects a wrong password', async () => {
     expect(await verifyPassword('nope nope', await hashPassword('correct horse', 1000))).toBe(false);

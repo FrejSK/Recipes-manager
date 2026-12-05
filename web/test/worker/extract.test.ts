@@ -73,6 +73,29 @@ describe('POST /api/extract', () => {
     expect(await r.json()).toEqual({ error: 'not_a_recipe' });
   });
 
+  it('maps an upstream 401 unauthorized to 502 ai_failed (never leaks 401 to the client)', async () => {
+    const { env, extract } = makeEnv();
+    extract.fetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 }));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createApp();
+    const u = await signIn(env);
+    const r = await call(app, env, 'POST', url, { cookie: u.cookie, json: body });
+    expect(r.status).toBe(502);
+    expect(await r.json()).toEqual({ error: 'ai_failed' });
+    expect(spy).toHaveBeenCalledWith('extract upstream returned unexpected status', 401);
+  });
+
+  it('maps a non-JSON upstream 500 to 502 ai_failed', async () => {
+    const { env, extract } = makeEnv();
+    extract.fetch.mockResolvedValueOnce(new Response('<html>oops</html>', { status: 500 }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createApp();
+    const u = await signIn(env);
+    const r = await call(app, env, 'POST', url, { cookie: u.cookie, json: body });
+    expect(r.status).toBe(502);
+    expect(await r.json()).toEqual({ error: 'ai_failed' });
+  });
+
   it('returns 502 ai_failed when EXTRACT.fetch throws', async () => {
     const { env, extract } = makeEnv();
     extract.fetch.mockRejectedValueOnce(new Error('boom'));

@@ -29,6 +29,26 @@ it('shows the pending status page with a logout button', async () => {
   expect(screen.getByRole('button', { name: 'Odhlásiť' })).toBeInTheDocument();
 });
 
+it('refreshes /api/me from the pending page so an approved user gets in', async () => {
+  let approved = false;
+  let meCalls = 0;
+  mockFetch({
+    'GET /api/me': () => {
+      meCalls++;
+      return jsonResponse(approved ? baseMe : { ...baseMe, status: 'pending' });
+    },
+    'GET /api/recipes': () => jsonResponse([]),
+    'GET /api/categories': () => jsonResponse([]),
+  });
+  renderAt('/');
+  await screen.findByText('Čakáš na schválenie. Daj vedieť správcovi.');
+  const before = meCalls;
+  approved = true;
+  await userEvent.click(screen.getByRole('button', { name: 'Obnoviť' }));
+  expect(await screen.findByText('Zatiaľ tu nie sú žiadne recepty.')).toBeInTheDocument();
+  expect(meCalls).toBe(before + 1);
+});
+
 it.each(['rejected', 'blocked'])('shows the denied text for %s', async (status) => {
   mockFetch({ 'GET /api/me': () => jsonResponse({ ...baseMe, status }) });
   renderAt('/');

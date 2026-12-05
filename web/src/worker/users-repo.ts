@@ -1,6 +1,6 @@
 import type { Me, UserStatus } from '../shared/api-types';
 import { seedDefaultCategories } from './categories-repo';
-import { normalizeEmail } from './crypto';
+import { hashIterations, hashPassword, normalizeEmail, PASSWORD_ITERATIONS } from './crypto';
 
 export type UserRow = {
   id: string;
@@ -105,6 +105,22 @@ export async function updateUser(
 }
 
 /** Approves a user; default categories are seeded only on the first approval. */
+/**
+ * Re-hash a just-verified password when the stored hash uses a different cost
+ * than PASSWORD_ITERATIONS. Best effort: failures are logged, never thrown.
+ */
+export async function rehashIfOutdated(db: D1Database, user: UserRow, password: string): Promise<void> {
+  if (!user.passwordHash || hashIterations(user.passwordHash) === PASSWORD_ITERATIONS) return;
+  try {
+    await db
+      .prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+      .bind(await hashPassword(password), user.id)
+      .run();
+  } catch (err) {
+    console.error('password rehash failed', err);
+  }
+}
+
 export async function approveUser(db: D1Database, user: UserRow, now: Date): Promise<void> {
   const firstApproval = user.approvedAt === null;
   await updateUser(db, user.id, {

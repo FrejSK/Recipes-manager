@@ -9,6 +9,7 @@ const ERROR_TEXTS: Record<string, string> = {
   invalid_credentials: 'Nesprávny e-mail alebo heslo.',
   too_many_attempts: 'Priveľa pokusov. Skús to o 15 minút.',
   email_taken: 'Tento e-mail už je zaregistrovaný. Prihlás sa.',
+  bad_request: 'Skontroluj e-mail a meno.',
   weak_password: 'Heslo musí mať aspoň 8 znakov.',
   network: 'Nepodarilo sa spojiť so serverom.',
 };
