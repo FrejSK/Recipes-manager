@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import { createApp } from '../../src/worker/app';
 import { makeEnv } from './fakes';
-import { call } from './helpers';
+import { call, signIn } from './helpers';
 
 const NOW = new Date('2026-12-05T10:00:00Z');
 const nowSec = Math.floor(NOW.getTime() / 1000);
@@ -146,5 +146,19 @@ describe('GET /api/auth/google/callback', () => {
     const { value, state } = await start(app, env);
     const res = await call(app, env, 'GET', callbackPath(state), { cookie: `g_oauth=${value}` });
     expect(res.headers.get('Location')).toBe('/prihlasenie?chyba=google');
+  });
+
+  it('redirects to the error page when another Google identity claims a linked e-mail', async () => {
+    const { app, env } = setup();
+    const { user } = await signIn(env, { email: 'jana@gmail.com', google: true });
+    const { value, state } = await start(app, env);
+    const res = await call(app, env, 'GET', callbackPath(state), { cookie: `g_oauth=${value}` });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe('/prihlasenie?chyba=google');
+    expect(res.headers.getSetCookie().some((c) => c.startsWith('sid='))).toBe(false);
+    const row = await env.DB.prepare('SELECT google_sub FROM users WHERE id = ?')
+      .bind(user.id)
+      .first<{ google_sub: string }>();
+    expect(row?.google_sub).toBe(user.googleSub);
   });
 });

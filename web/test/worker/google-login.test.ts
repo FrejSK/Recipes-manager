@@ -148,5 +148,22 @@ describe('resolveGoogleLogin', () => {
     const count = await db.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
     expect(count?.n).toBe(1);
   });
+
+  for (const status of ['approved', 'pending'] as const) {
+    it(`refuses to rebind a ${status} account linked to another sub`, async () => {
+      const { env, db } = makeEnv();
+      const { user } = await signIn(env, {
+        email: 'jana@gmail.com',
+        status,
+        google: true,
+        password: 'password1',
+      });
+      await expect(
+        resolveGoogleLogin(db, profile({ sub: 'other-sub' }), ADMIN, NOW),
+      ).rejects.toThrow('google_account_mismatch');
+      expect(await findUserById(db, user.id)).toEqual(user);
+      expect(await sessionCount(db, user.id)).toBe(1);
+    });
+  }
 });
 

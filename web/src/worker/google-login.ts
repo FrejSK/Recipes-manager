@@ -30,6 +30,8 @@ export async function resolveGoogleLogin(
   if (!user) {
     const existing = await findUserByEmail(db, email);
     if (existing) {
+      // The sub lookup missed, so a linked sub here is a different Google identity: never rebind.
+      if (existing.googleSub !== null) throw new Error('google_account_mismatch');
       if (existing.status === 'approved' || existing.status === 'blocked') {
         await updateUser(db, existing.id, { googleSub: profile.sub });
       } else {
