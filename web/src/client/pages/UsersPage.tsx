@@ -1,3 +1,83 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import type { AdminUser } from '../../shared/api-types';
+import { api } from '../api';
+import { useMe } from '../auth';
+import UserRow, { type UserAction } from '../components/UserRow';
+
+const ACTION_ERROR = 'Akciu sa nepodarilo vykonať.';
+
 export default function UsersPage() {
-  return <h1>Používatelia</h1>;
+  const { me, refresh } = useMe();
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setUsers(await api<AdminUser[]>('/api/admin/users'));
+    } catch {
+      setError(ACTION_ERROR);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function act(id: string, action: UserAction) {
+    setError(null);
+    try {
+      await api<AdminUser>(`/api/admin/users/${id}/${action}`, { method: 'POST' });
+    } catch {
+      setError(ACTION_ERROR);
+      return;
+    }
+    await Promise.all([load(), refresh()]);
+  }
+
+  async function resetLink(id: string): Promise<string> {
+    setError(null);
+    try {
+      return (await api<{ url: string }>(`/api/admin/users/${id}/reset-link`, { method: 'POST' })).url;
+    } catch {
+      setError(ACTION_ERROR);
+      return '';
+    }
+  }
+
+  const sections: { title: string; items: AdminUser[] }[] = [
+    { title: 'Čakajú na schválenie', items: users.filter((u) => u.status === 'pending') },
+    { title: 'Schválení', items: users.filter((u) => u.status === 'approved') },
+    { title: 'Zamietnutí a zablokovaní', items: users.filter((u) => u.status === 'rejected' || u.status === 'blocked') },
+  ];
+
+  return (
+    <main>
+      <h1>Používatelia</h1>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {sections.map(
+        (s) =>
+          s.items.length > 0 && (
+            <section key={s.title}>
+              <h2>{`${s.title} (${s.items.length})`}</h2>
+              <ul className="user-list">
+                {s.items.map((u) => (
+                  <UserRow
+                    key={u.id}
+                    user={u}
+                    isSelf={u.id === me?.id}
+                    onAction={(a) => void act(u.id, a)}
+                    onResetLink={() => resetLink(u.id)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ),
+      )}
+    </main>
+  );
 }

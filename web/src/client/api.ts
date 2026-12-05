@@ -37,10 +37,11 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    if (res.status === 401 && path !== '/api/me' && !path.startsWith('/api/auth/')) {
+    const data = (await res.json().catch(() => null)) as { error?: ApiErrorCode } | null;
+    // Only a missing/expired session redirects; invalid_credentials is also a 401.
+    if (res.status === 401 && data?.error === 'unauthorized' && path !== '/api/me' && !path.startsWith('/api/auth/')) {
       redirects.toLogin();
     }
-    const data = (await res.json().catch(() => null)) as { error?: ApiErrorCode } | null;
     throw new ApiError(res.status, data?.error ?? 'bad_request');
   }
 

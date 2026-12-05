@@ -156,3 +156,11 @@ textarea { font: inherit; padding: 10px; border: 1px solid #c8c8c0; border-radiu
 .add-card { display: block; width: 100%; margin: 12px 0; padding: 24px 16px; text-align: left; font-size: 1.15rem; font-weight: 600; color: inherit; background: #f1f8e9; border: 1px solid #c8e6c9; border-radius: 12px; }
 .add-card input { display: block; margin-top: 8px; font-weight: 400; font-size: 1rem; }
 .add-expanded { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+
+.muted { color: #6b6b64; font-size: 0.9rem; }
+.grow { flex: 1; }
+.category-list, .user-list { list-style: none; padding: 0; }
+.user-row { padding: 10px 0; border-bottom: 1px solid #e0e0d8; }
+.user-row p { margin: 4px 0; }
+.user-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.reset-link { margin-top: 8px; word-break: break-all; }
