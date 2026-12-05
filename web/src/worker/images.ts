@@ -14,10 +14,6 @@ export async function putImage(
   return id;
 }
 
-export async function imageExists(kv: KVNamespace, userId: string, id: string): Promise<boolean> {
-  return (await kv.get(key(userId, id), 'arrayBuffer')) !== null;
-}
-
 export async function getImage(
   kv: KVNamespace,
   userId: string,

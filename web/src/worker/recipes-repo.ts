@@ -83,7 +83,7 @@ export async function getRecipe(db: D1Database, userId: string, id: string): Pro
 }
 
 /** Keeps only the user's own category ids, in the given order, without duplicates. */
-async function ownedCategoryIds(db: D1Database, userId: string, ids: string[]): Promise<string[]> {
+export async function ownedCategoryIds(db: D1Database, userId: string, ids: string[]): Promise<string[]> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return [];
   const marks = unique.map(() => '?').join(',');

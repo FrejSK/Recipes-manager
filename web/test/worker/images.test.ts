@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deleteImages, getImage, imageExists, putImage } from '../../src/worker/images';
+import { deleteImages, getImage, putImage } from '../../src/worker/images';
 import { makeEnv } from './fakes';
 
 describe('images (KV)', () => {
@@ -9,8 +9,6 @@ describe('images (KV)', () => {
     const data = new Uint8Array([1, 2, 3]).buffer;
     const id = await putImage(env.IMAGES, 'u1', data, 'image/png');
     expect([...kv.store.keys()]).toEqual([`img:u1:${id}`]);
-    expect(await imageExists(env.IMAGES, 'u1', id)).toBe(true);
-    expect(await imageExists(env.IMAGES, 'u2', id)).toBe(false);
     const got = await getImage(env.IMAGES, 'u1', id);
     expect(got?.contentType).toBe('image/png');
     expect(new Uint8Array(got!.body)).toEqual(new Uint8Array([1, 2, 3]));

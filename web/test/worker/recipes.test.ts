@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/worker/app';
 import type { Env } from '../../src/worker/env';
@@ -359,6 +359,95 @@ describe('recipes API', () => {
     expect(out.categoryIds).toEqual([a2, a1]);
     const get = (await (await call(app, env, 'GET', `/api/recipes/${out.id}`, { cookie: a.cookie })).json()) as RecipeOut;
     expect([...get.categoryIds].sort()).toEqual([a1, a2].sort());
+  });
+
+  it('rejects stored images on POST, even the own ones (shared images would vanish with another recipe)', async () => {
+    const { env, kv } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const r1 = (await (
+      await save(app, env, u.cookie, { ...base, photo: { kind: 'upload', field: 'p' } }, { p: file(bytes(5)) })
+    ).json()) as RecipeOut;
+    const puts = kv.putCount;
+    const res = await save(app, env, u.cookie, { ...base, title: 'R2', photo: { kind: 'stored', id: r1.photo } });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe('bad_request');
+    expect(kv.putCount).toBe(puts);
+    expect(((await (await call(app, env, 'GET', '/api/recipes', { cookie: u.cookie })).json()) as RecipeOut[])).toHaveLength(1);
+  });
+
+  it('PUT accepts only stored ids from the recipe itself', async () => {
+    const { env, kv } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const r1 = (await (
+      await save(app, env, u.cookie, { ...base, photo: { kind: 'upload', field: 'p' } }, { p: file(bytes(5)) })
+    ).json()) as RecipeOut;
+    const r2 = (await (await save(app, env, u.cookie, { ...base, title: 'R2' })).json()) as RecipeOut;
+    const puts = kv.putCount;
+    const res = await save(
+      app,
+      env,
+      u.cookie,
+      { ...base, title: 'Zmena', photo: { kind: 'stored', id: r1.photo }, sourceImages: [{ kind: 'upload', field: 's' }] },
+      { s: file(bytes(5)) },
+      'PUT',
+      `/api/recipes/${r2.id}`,
+    );
+    expect(res.status).toBe(400);
+    expect(kv.putCount).toBe(puts);
+    const unchanged = (await (await call(app, env, 'GET', `/api/recipes/${r2.id}`, { cookie: u.cookie })).json()) as RecipeOut;
+    expect(unchanged.title).toBe('R2');
+  });
+
+  it('rejects 51 categoryIds before any KV write', async () => {
+    const { env, kv } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const ids = Array.from({ length: 51 }, (_v, i) => `c${i}`);
+    const res = await save(app, env, u.cookie, { ...base, categoryIds: ids, photo: { kind: 'upload', field: 'p' } }, { p: file(bytes(5)) });
+    expect(res.status).toBe(400);
+    expect(kv.putCount).toBe(0);
+  });
+
+  it('rejects oversized ingredient lists and remote urls', async () => {
+    const { env } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const item = { amount: null, amountMax: null, unit: null, name: 'x', note: null };
+    const tooManyGroups = Array.from({ length: 51 }, () => ({ name: null, items: [] }));
+    const tooManyItems = [{ name: null, items: Array.from({ length: 201 }, () => item) }];
+    const longName = [{ name: null, items: [{ ...item, name: 'x'.repeat(501) }] }];
+    for (const ingredientGroups of [tooManyGroups, tooManyItems, longName]) {
+      expect((await save(app, env, u.cookie, { ...base, ingredientGroups })).status).toBe(400);
+    }
+    const url = `https://e.example/${'a'.repeat(2100)}`;
+    expect((await save(app, env, u.cookie, { ...base, photo: { kind: 'remote', url } })).status).toBe(400);
+    expect((await save(app, env, u.cookie, { ...base, ingredientGroups: [{ name: 'G', items: [item] }] })).status).toBe(201);
+  });
+
+  it('a failing KV delete after commit does not fail PUT or DELETE', async () => {
+    const { env, kv } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const r = (await (
+      await save(app, env, u.cookie, { ...base, photo: { kind: 'upload', field: 'p' } }, { p: file(bytes(5)) })
+    ).json()) as RecipeOut;
+    kv.delete = async () => {
+      throw new Error('kv down');
+    };
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const put = await save(app, env, u.cookie, { ...base, title: 'Nový' }, {}, 'PUT', `/api/recipes/${r.id}`);
+      expect(put.status).toBe(200);
+      expect(((await put.json()) as RecipeOut).photo).toBeNull();
+      const del = await call(app, env, 'DELETE', `/api/recipes/${r.id}`, { cookie: u.cookie });
+      expect(del.status).toBe(204);
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await call(app, env, 'GET', `/api/recipes/${r.id}`, { cookie: u.cookie })).status).toBe(404);
   });
 
   it('requires an approved user', async () => {

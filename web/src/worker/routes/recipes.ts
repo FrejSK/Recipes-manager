@@ -9,12 +9,18 @@ import {
   ALLOWED_IMAGE_TYPES,
   deleteImages,
   downloadRemoteImage,
-  imageExists,
   MAX_IMAGE_BYTES,
   putImage,
 } from '../images';
 import { requireApproved } from '../middleware';
-import { deleteRecipe, getRecipe, insertRecipe, listRecipes, updateRecipe } from '../recipes-repo';
+import {
+  deleteRecipe,
+  getRecipe,
+  insertRecipe,
+  listRecipes,
+  ownedCategoryIds,
+  updateRecipe,
+} from '../recipes-repo';
 
 const MAX_IMAGES_PER_REQUEST = 21;
 
@@ -34,8 +40,20 @@ const httpUrl = z
 const ImagePayloadSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('stored'), id: z.string().min(1) }),
   z.object({ kind: z.literal('upload'), field: z.string().min(1) }),
-  z.object({ kind: z.literal('remote'), url: z.string().min(1) }),
+  z.object({ kind: z.literal('remote'), url: z.string().min(1).max(2048) }),
 ]);
+
+const BoundedIngredientGroupSchema = z.object({
+  name: z.string().max(500).nullable(),
+  items: z
+    .array(
+      IngredientGroupSchema.shape.items.element.extend({
+        name: z.string().max(500),
+        note: z.string().max(500).nullable(),
+      }),
+    )
+    .max(200),
+});
 
 const RecipePayloadSchema = z.object({
   title: z.string().trim().min(1).max(200),
@@ -43,9 +61,9 @@ const RecipePayloadSchema = z.object({
   prepMinutes: minutes,
   cookMinutes: minutes,
   totalMinutes: minutes,
-  ingredientGroups: z.array(IngredientGroupSchema),
+  ingredientGroups: z.array(BoundedIngredientGroupSchema).max(50),
   steps: z.array(z.string().max(5000)).max(200),
-  categoryIds: z.array(z.string()),
+  categoryIds: z.array(z.string().max(100)).max(50),
   notes: z.string().max(100_000).nullable(),
   photo: ImagePayloadSchema.nullable(),
   sourceImages: z.array(ImagePayloadSchema),
@@ -62,10 +80,10 @@ async function prepareImage(
   c: Context<AppEnv>,
   form: FormData,
   p: ImagePayload,
+  allowedStored: ReadonlySet<string>,
 ): Promise<Pending | Failure> {
-  const userId = c.get('user').id;
   if (p.kind === 'stored') {
-    return (await imageExists(c.env.IMAGES, userId, p.id)) ? { storedId: p.id } : { code: 'bad_request' };
+    return allowedStored.has(p.id) ? { storedId: p.id } : { code: 'bad_request' };
   }
   if (p.kind === 'remote') {
     return downloadRemoteImage(c.get('deps').fetch, p.url);
@@ -89,6 +107,7 @@ async function resolveImages(
   c: Context<AppEnv>,
   form: FormData,
   payload: ParsedPayload,
+  allowedStored: ReadonlySet<string>,
 ): Promise<Resolved | Failure> {
   const slots = [payload.photo, ...payload.sourceImages];
   if (slots.filter((s) => s !== null).length > MAX_IMAGES_PER_REQUEST) return { code: 'bad_request' };
@@ -99,7 +118,7 @@ async function resolveImages(
       prepared.push(null);
       continue;
     }
-    const r = await prepareImage(c, form, slot);
+    const r = await prepareImage(c, form, slot, allowedStored);
     if (isFailure(r)) return r;
     prepared.push(r);
   }
@@ -156,6 +175,15 @@ function buildRecipe(
   return { ...rest, id, photo: images.photo, sourceImages: images.sourceImages, createdAt, updatedAt };
 }
 
+/** Post-commit cleanup must never turn a committed write into an error. */
+async function cleanupImages(c: Context<AppEnv>, ids: string[]): Promise<void> {
+  try {
+    await deleteImages(c.env.IMAGES, c.get('user').id, ids);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 const imageIds = (r: Recipe) => [...(r.photo ? [r.photo] : []), ...r.sourceImages];
 
 export function registerRecipeRoutes(app: Hono<AppEnv>): void {
@@ -172,7 +200,8 @@ export function registerRecipeRoutes(app: Hono<AppEnv>): void {
     const userId = c.get('user').id;
     const input = await readPayload(c);
     if (!input) return apiError(c, 'bad_request', 400);
-    const images = await resolveImages(c, input.form, input.payload);
+    input.payload.categoryIds = await ownedCategoryIds(c.env.DB, userId, input.payload.categoryIds);
+    const images = await resolveImages(c, input.form, input.payload, new Set());
     if ('code' in images) return apiError(c, images.code, 400);
 
     const now = c.get('deps').now().toISOString();
@@ -191,7 +220,8 @@ export function registerRecipeRoutes(app: Hono<AppEnv>): void {
     if (!old) return apiError(c, 'not_found', 404);
     const input = await readPayload(c);
     if (!input) return apiError(c, 'bad_request', 400);
-    const images = await resolveImages(c, input.form, input.payload);
+    input.payload.categoryIds = await ownedCategoryIds(c.env.DB, userId, input.payload.categoryIds);
+    const images = await resolveImages(c, input.form, input.payload, new Set(imageIds(old)));
     if ('code' in images) return apiError(c, images.code, 400);
 
     const recipe = buildRecipe(
@@ -213,7 +243,7 @@ export function registerRecipeRoutes(app: Hono<AppEnv>): void {
       return apiError(c, 'not_found', 404);
     }
     const kept = new Set(imageIds(saved));
-    await deleteImages(c.env.IMAGES, userId, imageIds(old).filter((id) => !kept.has(id)));
+    await cleanupImages(c, imageIds(old).filter((id) => !kept.has(id)));
     return c.json(saved);
   });
 
@@ -221,7 +251,7 @@ export function registerRecipeRoutes(app: Hono<AppEnv>): void {
     const userId = c.get('user').id;
     const removed = await deleteRecipe(c.env.DB, userId, c.req.param('id'));
     if (!removed) return apiError(c, 'not_found', 404);
-    await deleteImages(c.env.IMAGES, userId, imageIds(removed));
+    await cleanupImages(c, imageIds(removed));
     return c.body(null, 204);
   });
 }
