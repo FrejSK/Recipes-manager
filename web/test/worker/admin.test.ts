@@ -10,7 +10,7 @@ const ADMIN = 'admin@example.com';
 async function setup() {
   const { env } = makeEnv();
   env.ADMIN_EMAIL = ADMIN;
-  const admin = await signIn(env, { email: ADMIN, google: true });
+  const admin = await signIn(env, { email: ADMIN });
   return { env, admin, app: createApp() };
 }
 
@@ -22,7 +22,7 @@ async function count(env: { DB: D1Database }, sql: string, ...args: unknown[]) {
 }
 
 describe('admin access', () => {
-  it('rejects non-admins and pending admin e-mail without Google', async () => {
+  it('rejects non-admins and pending admin e-mail', async () => {
     const { env, app } = await setup();
     const user = await signIn(env);
     expect((await call(app, env, 'GET', '/api/admin/users', { cookie: user.cookie })).status).toBe(403);
@@ -119,7 +119,7 @@ describe('list', () => {
       name: string,
       status: 'pending' | 'approved',
       createdAt: string,
-      o: { google?: boolean; password?: string } = {},
+      o: { password?: string } = {},
     ) => {
       const s = await signIn(env, { status, ...o });
       await env.DB.prepare('UPDATE users SET name = ?, created_at = ? WHERE id = ?')
@@ -128,7 +128,7 @@ describe('list', () => {
       return s.user;
     };
     await mk('zoe', 'approved', '2026-01-01T00:00:00.000Z', { password: 'password1' });
-    const bob = await mk('bob', 'approved', '2026-01-02T00:00:00.000Z', { google: true });
+    const bob = await mk('bob', 'approved', '2026-01-02T00:00:00.000Z');
     await mk('old', 'pending', '2026-02-01T00:00:00.000Z');
     await mk('new', 'pending', '2026-03-01T00:00:00.000Z');
     for (const id of ['a', 'b']) {
@@ -143,12 +143,11 @@ describe('list', () => {
     const list = (await r.json()) as {
       name: string;
       recipeCount: number;
-      hasGoogle: boolean;
       hasPassword: boolean;
     }[];
     expect(list.map((u) => u.name)).toEqual(['new', 'old', 'bob', 'Test User', 'zoe']);
-    expect(list[2]).toMatchObject({ recipeCount: 2, hasGoogle: true, hasPassword: false });
-    expect(list[4]).toMatchObject({ recipeCount: 0, hasGoogle: false, hasPassword: true });
+    expect(list[2]).toMatchObject({ recipeCount: 2, hasPassword: false });
+    expect(list[4]).toMatchObject({ recipeCount: 0, hasPassword: true });
   });
 });
 

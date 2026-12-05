@@ -62,8 +62,6 @@ export function makeEnv(overrides: Partial<Env> = {}): {
     GEMINI_API_KEY: 'test-gemini-key',
     GEMINI_MODEL: 'test-model',
     GEMINI_FALLBACK_MODEL: '',
-    GOOGLE_CLIENT_ID: 'test-client-id',
-    GOOGLE_CLIENT_SECRET: 'test-client-secret',
     ...overrides,
   } as Env;
   return { env, db: env.DB, kv };

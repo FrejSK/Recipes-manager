@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 
 import type { Me } from '../../shared/api-types';
 import { api, ApiError } from '../api';
@@ -18,12 +18,11 @@ const GENERIC_ERROR = 'Niečo sa pokazilo. Skús to znova.';
 export default function LoginPage() {
   const { me, refresh } = useMe();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const [registering, setRegistering] = useState(false);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(params.get('chyba') === 'google' ? 'Prihlásenie cez Google sa nepodarilo.' : null);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (me && me.status === 'approved') return <Navigate to="/" replace />;
@@ -51,9 +50,6 @@ export default function LoginPage() {
   return (
     <main className="container login-page">
       <h1>Recepty</h1>
-      <a className="button google-button" href="/api/auth/google">
-        Prihlásiť sa cez Google
-      </a>
       <form onSubmit={(e) => void submit(e)}>
         {registering && (
           <label>

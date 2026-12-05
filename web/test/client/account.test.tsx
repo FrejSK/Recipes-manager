@@ -24,12 +24,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('Google-only user sees "Nastaviť heslo" without the current password field', async () => {
-  mockFetch({ 'GET /api/me': () => jsonResponse({ ...baseMe, hasPassword: false, hasGoogle: true }) });
+it('User without a password sees "Nastaviť heslo" without the current password field', async () => {
+  mockFetch({ 'GET /api/me': () => jsonResponse({ ...baseMe, hasPassword: false }) });
   renderAt('/ucet');
   expect(await screen.findByRole('button', { name: 'Nastaviť heslo' })).toBeInTheDocument();
   expect(screen.queryByLabelText('Aktuálne heslo')).toBeNull();
-  expect(screen.getByText('Prihlásený cez Google')).toBeInTheDocument();
   expect(screen.getByText('a@b.sk')).toBeInTheDocument();
 });
 

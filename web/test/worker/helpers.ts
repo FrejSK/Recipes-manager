@@ -30,7 +30,7 @@ export function call(
 
 export async function signIn(
   env: Env,
-  opts: { email?: string; status?: UserStatus; google?: boolean; password?: string } = {},
+  opts: { email?: string; status?: UserStatus; password?: string; manuallyApproved?: boolean } = {},
 ): Promise<{ user: UserRow; cookie: string }> {
   const now = new Date();
   const status = opts.status ?? 'approved';
@@ -38,10 +38,10 @@ export async function signIn(
     email: opts.email ?? `user-${crypto.randomUUID()}@example.com`,
     name: 'Test User',
     passwordHash: opts.password ? await hashPassword(opts.password, 1000) : null,
-    googleSub: opts.google ? `sub-${crypto.randomUUID()}` : null,
     status,
     createdAt: now.toISOString(),
-    approvedAt: status === 'approved' ? now.toISOString() : null,
+    // manuallyApproved: as left by the documented SQL approval (approved, approved_at empty)
+    approvedAt: status === 'approved' && !opts.manuallyApproved ? now.toISOString() : null,
   });
   const token = await createSession(env.DB, user.id, now);
   return { user, cookie: `sid=${token}` };

@@ -8,11 +8,11 @@ import { AppRoutes } from '../../src/client/App';
 import { AuthProvider } from '../../src/client/auth';
 import { baseMe, jsonResponse, mockFetch } from './helpers';
 
-const admin = { ...baseMe, id: 'admin', name: 'Admin', isAdmin: true, hasGoogle: true, pendingCount: 2 };
+const admin = { ...baseMe, id: 'admin', name: 'Admin', isAdmin: true, pendingCount: 2 };
 
 function u(over: Partial<AdminUser>): AdminUser {
   return {
-    id: 'x', email: 'x@y.sk', name: 'X', status: 'approved', hasPassword: true, hasGoogle: false,
+    id: 'x', email: 'x@y.sk', name: 'X', status: 'approved', hasPassword: true,
     createdAt: '2026-12-01T10:00:00.000Z', recipeCount: 0, ...over,
   };
 }
@@ -37,8 +37,8 @@ afterEach(() => {
 
 const baseUsers = [
   u({ id: 'p1', name: 'Petra', email: 'petra@y.sk', status: 'pending' }),
-  u({ id: 'p2', name: 'Gabo', email: 'gabo@y.sk', status: 'pending', hasPassword: false, hasGoogle: true }),
-  u({ id: 'admin', name: 'Admin', email: 'a@b.sk', hasGoogle: true, recipeCount: 1 }),
+  u({ id: 'p2', name: 'Gabo', email: 'gabo@y.sk', status: 'pending', hasPassword: false }),
+  u({ id: 'admin', name: 'Admin', email: 'a@b.sk', recipeCount: 1 }),
   u({ id: 'a2', name: 'Anna', email: 'anna@y.sk', recipeCount: 3 }),
   u({ id: 'r1', name: 'Rado', email: 'rado@y.sk', status: 'rejected' }),
 ];
@@ -49,8 +49,7 @@ it('shows sections, pending first, no buttons on own row', async () => {
   expect(await screen.findByRole('heading', { name: 'Čakajú na schválenie (2)' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Schválení (2)' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Zamietnutí a zablokovaní (1)' })).toBeInTheDocument();
-  expect(screen.getByText('Google – e-mail overený')).toBeInTheDocument();
-  expect(screen.getByText('heslo – e-mail neoverený')).toBeInTheDocument();
+  expect(screen.getAllByText('heslo – e-mail neoverený')).toHaveLength(2);
   expect(screen.getAllByText('Over si u človeka, že žiadosť poslal naozaj on.').length).toBeGreaterThan(0);
   expect(screen.getByText('3 recepty')).toBeInTheDocument();
   const rows = screen.getAllByRole('listitem');

@@ -13,8 +13,6 @@ export type Env = {
   GEMINI_MODEL: string;
   /** Unset → default fallback model, "" → no fallback. */
   GEMINI_FALLBACK_MODEL?: string;
-  GOOGLE_CLIENT_ID: string;
-  GOOGLE_CLIENT_SECRET: string;
 };
 
 export type AppDeps = {

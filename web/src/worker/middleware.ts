@@ -4,7 +4,7 @@ import { getCookie } from 'hono/cookie';
 import type { AppEnv } from './env';
 import { apiError } from './http';
 import { getSession, SESSION_COOKIE, sessionCookie } from './sessions';
-import { isAdmin } from './users-repo';
+import { finishManualApproval, isAdmin } from './users-repo';
 
 /** Každá požiadavka na /api/* okrem GET musí mať X-Requested-With: recepty. */
 export const csrf: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -21,7 +21,7 @@ export const loadSession: MiddlewareHandler<AppEnv> = async (c, next) => {
     const now = c.get('deps').now();
     const session = await getSession(c.env.DB, token, now);
     if (session) {
-      c.set('user', session.user);
+      c.set('user', await finishManualApproval(c.env.DB, session.user, now));
       c.set('sessionHash', session.tokenHash);
       if (session.renewed) c.header('Set-Cookie', sessionCookie(token, now), { append: true });
     }
@@ -44,7 +44,7 @@ export const requireApproved: MiddlewareHandler<AppEnv> = async (c, next) => {
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
   const user = c.get('user');
   if (!user) return apiError(c, 'unauthorized', 401);
-  if (user.status !== 'approved' || !isAdmin(user, c.env.ADMIN_EMAIL)) {
+  if (!isAdmin(user, c.env.ADMIN_EMAIL)) {
     return apiError(c, 'forbidden', 403);
   }
   await next();

@@ -9,7 +9,6 @@ export const baseMe: Me = {
   status: 'approved',
   isAdmin: false,
   hasPassword: true,
-  hasGoogle: false,
   pendingCount: 0,
 };
 

@@ -12,7 +12,6 @@ async function mkUser(db: D1Database, over: Partial<UserRow> = {}) {
     email: ' Jano@Example.com ',
     name: 'Jano',
     passwordHash: null,
-    googleSub: null,
     status: 'approved',
     createdAt: T0.toISOString(),
     ...over,
@@ -77,17 +76,16 @@ describe('isAdmin / toMe', () => {
     email: 'admin@example.com',
     name: 'A',
     passwordHash: null,
-    googleSub: 'sub',
     status: 'approved',
     createdAt: '',
     approvedAt: null,
   };
 
-  it('e-mail sedí + Google → true', () => {
+  it('e-mail sedí + schválený → true', () => {
     expect(isAdmin(base, 'admin@example.com')).toBe(true);
   });
-  it('e-mail sedí bez Google → false', () => {
-    expect(isAdmin({ ...base, googleSub: null }, 'admin@example.com')).toBe(false);
+  it('e-mail sedí, ale nie schválený → false', () => {
+    expect(isAdmin({ ...base, status: 'pending' }, 'admin@example.com')).toBe(false);
   });
   it('iný e-mail → false', () => {
     expect(isAdmin({ ...base, email: 'x@example.com' }, 'admin@example.com')).toBe(false);
@@ -97,7 +95,7 @@ describe('isAdmin / toMe', () => {
   });
   it('toMe vráti pendingCount iba adminovi', () => {
     expect(toMe(base, 'admin@example.com', 3)).toMatchObject({
-      isAdmin: true, pendingCount: 3, hasPassword: false, hasGoogle: true,
+      isAdmin: true, pendingCount: 3, hasPassword: false,
     });
     expect(toMe({ ...base, email: 'x@example.com', passwordHash: 'h' }, 'admin@example.com', 3)).toMatchObject({
       isAdmin: false, pendingCount: 0, hasPassword: true,

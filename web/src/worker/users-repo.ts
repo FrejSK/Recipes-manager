@@ -7,7 +7,6 @@ export type UserRow = {
   email: string;
   name: string;
   passwordHash: string | null;
-  googleSub: string | null;
   status: UserStatus;
   createdAt: string;
   approvedAt: string | null;
@@ -18,14 +17,13 @@ export type DbUser = {
   email: string;
   name: string;
   password_hash: string | null;
-  google_sub: string | null;
   status: UserStatus;
   created_at: string;
   approved_at: string | null;
 };
 
 export const USER_COLUMNS =
-  'id, email, name, password_hash, google_sub, status, created_at, approved_at';
+  'id, email, name, password_hash, status, created_at, approved_at';
 
 export function mapUser(r: DbUser): UserRow {
   return {
@@ -33,7 +31,6 @@ export function mapUser(r: DbUser): UserRow {
     email: r.email,
     name: r.name,
     passwordHash: r.password_hash,
-    googleSub: r.google_sub,
     status: r.status,
     createdAt: r.created_at,
     approvedAt: r.approved_at,
@@ -51,8 +48,6 @@ async function findOne(db: D1Database, where: string, value: string): Promise<Us
 export const findUserById = (db: D1Database, id: string) => findOne(db, 'id', id);
 export const findUserByEmail = (db: D1Database, email: string) =>
   findOne(db, 'email', normalizeEmail(email));
-export const findUserByGoogleSub = (db: D1Database, sub: string) =>
-  findOne(db, 'google_sub', sub);
 
 export async function insertUser(
   db: D1Database,
@@ -65,13 +60,12 @@ export async function insertUser(
     approvedAt: u.approvedAt ?? null,
   };
   await db
-    .prepare(`INSERT INTO users (${USER_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+    .prepare(`INSERT INTO users (${USER_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)`)
     .bind(
       row.id,
       row.email,
       row.name,
       row.passwordHash,
-      row.googleSub,
       row.status,
       row.createdAt,
       row.approvedAt,
@@ -83,7 +77,6 @@ export async function insertUser(
 const PATCH_COLUMNS = {
   name: 'name',
   passwordHash: 'password_hash',
-  googleSub: 'google_sub',
   status: 'status',
   approvedAt: 'approved_at',
 } as const;
@@ -130,10 +123,10 @@ export async function approveUser(db: D1Database, user: UserRow, now: Date): Pro
   if (firstApproval) await seedDefaultCategories(db, user.id);
 }
 
-/** Admin = e-mail equals ADMIN_EMAIL AND Google is linked. */
+/** Admin = e-mail equals ADMIN_EMAIL AND the account is approved. */
 export function isAdmin(user: UserRow, adminEmail: string): boolean {
   const admin = normalizeEmail(adminEmail);
-  return admin !== '' && user.email === admin && user.googleSub !== null;
+  return admin !== '' && user.email === admin && user.status === 'approved';
 }
 
 export function toMe(user: UserRow, adminEmail: string, pendingCount: number): Me {
@@ -145,7 +138,16 @@ export function toMe(user: UserRow, adminEmail: string, pendingCount: number): M
     status: user.status,
     isAdmin: admin,
     hasPassword: user.passwordHash !== null,
-    hasGoogle: user.googleSub !== null,
     pendingCount: admin ? pendingCount : 0,
   };
+}
+
+/**
+ * A user approved by hand in SQL (`status = 'approved'`, `approved_at` empty) is finished like a
+ * first approval: approved_at set and default categories seeded. Returns the user as it stands.
+ */
+export async function finishManualApproval(db: D1Database, user: UserRow, now: Date): Promise<UserRow> {
+  if (user.status !== 'approved' || user.approvedAt !== null) return user;
+  await approveUser(db, user, now);
+  return { ...user, approvedAt: now.toISOString() };
 }

@@ -57,23 +57,15 @@ describe('middleware', () => {
   );
 
   it.each(['blocked', 'rejected', 'pending'] as const)(
-    '%s admin-email s Google → requireAdmin 403',
+    '%s admin-email → requireAdmin 403',
     async (status) => {
       const { env } = makeEnv();
-      const { cookie } = await signIn(env, { email: 'admin@example.com', google: true, status });
+      const { cookie } = await signIn(env, { email: 'admin@example.com', status });
       expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie })).status).toBe(403);
     },
   );
 
-  it('ne-admin na requireAdmin → 403, admin s Google → 200', async () => {
-    const { env } = makeEnv();
-    const user = await signIn(env, { email: 'x@example.com' });
-    const noGoogle = await signIn(env, { email: 'admin@example.com' });
-    expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie: user.cookie })).status).toBe(403);
-    expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie: noGoogle.cookie })).status).toBe(403);
-    await env.DB.prepare("UPDATE users SET google_sub = 'g' WHERE id = ?").bind(noGoogle.user.id).run();
-    expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie: noGoogle.cookie })).status).toBe(200);
-  });
+it('ne-admin na requireAdmin → 403, schválený admin → 200', async () => {    const { env } = makeEnv();    const user = await signIn(env, { email: 'x@example.com' });    const admin = await signIn(env, { email: 'admin@example.com' });    expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie: user.cookie })).status).toBe(403);    expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie: admin.cookie })).status).toBe(200);  });
 
   it('po obnovení session sa znova nastaví cookie sid', async () => {
     const { env } = makeEnv();

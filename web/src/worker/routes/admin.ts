@@ -15,14 +15,12 @@ type AdminRow = {
   name: string;
   status: UserStatus;
   has_password: number;
-  has_google: number;
   created_at: string;
   recipe_count: number;
 };
 
 const ADMIN_SELECT = `SELECT u.id, u.email, u.name, u.status,
   u.password_hash IS NOT NULL AS has_password,
-  u.google_sub IS NOT NULL AS has_google,
   u.created_at,
   (SELECT COUNT(*) FROM recipes r WHERE r.user_id = u.id) AS recipe_count
   FROM users u`;
@@ -34,7 +32,6 @@ function toAdminUser(r: AdminRow): AdminUser {
     name: r.name,
     status: r.status,
     hasPassword: r.has_password === 1,
-    hasGoogle: r.has_google === 1,
     createdAt: r.created_at,
     recipeCount: r.recipe_count,
   };

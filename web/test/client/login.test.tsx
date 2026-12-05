@@ -105,12 +105,6 @@ it('shows a network error message when fetch throws', async () => {
   expect(await screen.findByText('Nepodarilo sa spojiť so serverom.')).toBeInTheDocument();
 });
 
-it('shows the Google failure text for ?chyba=google and links to Google login', async () => {
-  mockFetch({ 'GET /api/me': unauthorized });
-  renderAt('/prihlasenie?chyba=google');
-  expect(await screen.findByText('Prihlásenie cez Google sa nepodarilo.')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Prihlásiť sa cez Google' })).toHaveAttribute('href', '/api/auth/google');
-});
 
 it('redirects an approved user away from the login page', async () => {
   mockFetch({ 'GET /api/me': () => jsonResponse(baseMe) });

@@ -7,7 +7,7 @@ import { apiError } from '../http';
 import { clearLoginFailures, isLoginLocked, recordLoginFailure } from '../limits';
 import { requireUser } from '../middleware';
 import { clearSessionCookie, createSession, deleteSession, sessionCookie } from '../sessions';
-import { findUserByEmail, findUserById, insertUser, isAdmin, rehashIfOutdated, toMe, type UserRow } from '../users-repo';
+import { findUserByEmail, findUserById, finishManualApproval, insertUser, isAdmin, rehashIfOutdated, toMe, type UserRow } from '../users-repo';
 
 const registerSchema = z.object({
   email: z.string().transform(normalizeEmail).pipe(z.string().max(254).email()),
@@ -32,7 +32,7 @@ async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<u
 
 async function meFor(db: D1Database, user: UserRow, adminEmail: string) {
   let pending = 0;
-  if (user.status === 'approved' && isAdmin(user, adminEmail)) {
+  if (isAdmin(user, adminEmail)) {
     const r = await db
       .prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'pending'")
       .first<{ n: number }>();
@@ -56,7 +56,6 @@ export function registerAuthRoutes(app: Hono<AppEnv>): void {
         email,
         name,
         passwordHash: await hashPassword(password),
-        googleSub: null,
         status: 'pending',
         createdAt: now.toISOString(),
       });
@@ -88,7 +87,7 @@ export function registerAuthRoutes(app: Hono<AppEnv>): void {
     await rehashIfOutdated(db, user, password);
     const token = await createSession(db, user.id, now);
     c.header('Set-Cookie', sessionCookie(token, now), { append: true });
-    return c.json(await meFor(db, user, c.env.ADMIN_EMAIL), 200);
+    return c.json(await meFor(db, await finishManualApproval(db, user, now), c.env.ADMIN_EMAIL), 200);
   });
 
   app.post('/api/auth/reset', async (c) => {

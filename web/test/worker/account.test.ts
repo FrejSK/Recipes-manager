@@ -56,10 +56,10 @@ describe('change password', () => {
     expect(login.status).toBe(200);
   });
 
-  it('lets a Google-only account set a password without currentPassword', async () => {
+  it('lets an account without a password set a password without currentPassword', async () => {
     const { env } = makeEnv();
     const app = createApp();
-    const u = await signIn(env, { google: true });
+    const u = await signIn(env);
     const r = await call(app, env, 'POST', url, {
       cookie: u.cookie,
       json: { newPassword: 'brandnew123' },

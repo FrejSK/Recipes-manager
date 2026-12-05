@@ -117,10 +117,10 @@ describe('login', () => {
     expect((await read())!.h).toBe(after);
   });
 
-  it('rejects wrong password, unknown e-mail and Google-only accounts identically', async () => {
+  it('rejects wrong password, unknown e-mail and password-less accounts identically', async () => {
     const { env } = makeEnv();
     await signIn(env, { email: 'p@x.sk', password: 'password1' });
-    await signIn(env, { email: 'g@x.sk', google: true });
+    await signIn(env, { email: 'g@x.sk' });
     const app = createApp();
     for (const email of ['p@x.sk', 'nobody@x.sk', 'g@x.sk']) {
       const res = await call(app, env, 'POST', '/api/auth/login', {
@@ -205,7 +205,7 @@ describe('logout and me', () => {
   it('pendingCount counts pending users for the admin only', async () => {
     const { env } = makeEnv();
     const app = createApp();
-    const admin = await signIn(env, { email: env.ADMIN_EMAIL, google: true });
+    const admin = await signIn(env, { email: env.ADMIN_EMAIL });
     const user = await signIn(env, { status: 'approved' });
     await signIn(env, { status: 'pending' });
     await signIn(env, { status: 'pending' });

@@ -11,7 +11,6 @@ import { registerAdminRoutes } from './routes/admin';
 import { registerAuthRoutes } from './routes/auth';
 import { registerCategoryRoutes } from './routes/categories';
 import { registerExtractRoutes } from './routes/extract';
-import { registerGoogleRoutes } from './routes/google';
 import { registerImageRoutes } from './routes/images';
 import { registerRecipeRoutes } from './routes/recipes';
 
@@ -42,7 +41,6 @@ export function createApp(
   app.get('/api/health', (c) => c.json({ ok: true }));
 
   registerAuthRoutes(app);
-  registerGoogleRoutes(app);
   registerAccountRoutes(app);
   registerAdminRoutes(app);
   registerCategoryRoutes(app);

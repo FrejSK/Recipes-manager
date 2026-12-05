@@ -3,12 +3,12 @@ import type { ExtractErrorCode, RecipeInput } from '@recipes/core';
 export type UserStatus = 'pending' | 'approved' | 'rejected' | 'blocked';
 export type Me = {
   id: string; email: string; name: string; status: UserStatus;
-  isAdmin: boolean; hasPassword: boolean; hasGoogle: boolean;
+  isAdmin: boolean; hasPassword: boolean;
   pendingCount: number;            // počet čakajúcich žiadostí; 0 pre ne-adminov
 };
 export type AdminUser = {
   id: string; email: string; name: string; status: UserStatus;
-  hasPassword: boolean; hasGoogle: boolean; createdAt: string; recipeCount: number;
+  hasPassword: boolean; createdAt: string; recipeCount: number;
 };
 export type ImagePayload =
   | { kind: 'stored'; id: string }        // už uložený obrázok tohto používateľa

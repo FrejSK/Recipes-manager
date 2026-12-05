@@ -18,10 +18,6 @@ export function recipesLabel(n: number): string {
   return `${n} receptov`;
 }
 
-function requestMethod(user: AdminUser): string {
-  return user.hasGoogle ? 'Google – e-mail overený' : 'heslo – e-mail neoverený';
-}
-
 export default function UserRow({ user, isSelf, onAction, onResetLink }: Props) {
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -50,7 +46,7 @@ export default function UserRow({ user, isSelf, onAction, onResetLink }: Props) 
       <div className="muted">
         {user.status === 'pending' && (
           <>
-            <span>{requestMethod(user)}</span> ·{' '}
+            <span>heslo – e-mail neoverený</span> ·{' '}
           </>
         )}
         {new Date(user.createdAt).toLocaleString('sk-SK')}

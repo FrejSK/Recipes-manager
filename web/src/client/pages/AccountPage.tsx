@@ -49,7 +49,6 @@ export default function AccountPage() {
         <strong>{me.name}</strong>
       </p>
       <p>{me.email}</p>
-      {me.hasGoogle && <p className="muted">Prihlásený cez Google</p>}
       <h2>{action}</h2>
       <form onSubmit={(e) => void submit(e)}>
         {hasPassword && (
