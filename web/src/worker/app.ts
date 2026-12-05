@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from './env';
 import { apiError } from './http';
 import { csrf, loadSession } from './middleware';
+import { registerAuthRoutes } from './routes/auth';
 
 export function createApp(
   overrides: Partial<AppDeps> = {},
@@ -24,6 +25,7 @@ export function createApp(
 
   app.get('/api/health', (c) => c.json({ ok: true }));
 
+  registerAuthRoutes(app);
   register?.(app);
 
   app.all('/api/*', (c) => apiError(c, 'not_found', 404));
