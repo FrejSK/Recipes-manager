@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest
 import IngredientsEditor from '../../src/client/components/IngredientsEditor';
 import RecipeForm from '../../src/client/components/RecipeForm';
 import { emptyDraft, type RecipeDraft } from '../../src/client/lib/draft';
-import { peekPendingDraft, setPendingDraft } from '../../src/client/lib/draft-store';
+import { clearPendingDraft, peekPendingDraft, setPendingDraft } from '../../src/client/lib/draft-store';
 import type { FormGroup } from '../../src/client/lib/form-state';
 import RecipeEditorPage from '../../src/client/pages/RecipeEditorPage';
 import { jsonResponse, mockFetch } from './helpers';
@@ -25,7 +25,8 @@ beforeEach(() => {
   // jsdom has no object URLs; define them first so they can be spied on.
   URL.createObjectURL ??= () => '';
   URL.revokeObjectURL ??= () => {};
-  createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+  let n = 0;
+  createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:${++n}`);
   revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
@@ -79,9 +80,9 @@ it('picks and removes a photo, revoking the preview URL', async () => {
   const { onSave } = setup({ ...emptyDraft(), title: 'Guláš' });
   const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' });
   await user.upload(screen.getByLabelText('Pridať fotku'), file);
-  expect(await screen.findByAltText('Fotka receptu')).toHaveAttribute('src', 'blob:preview');
+  expect(await screen.findByAltText('Fotka receptu')).toHaveAttribute('src', 'blob:1');
   await user.click(screen.getByRole('button', { name: 'Odstrániť fotku' }));
-  expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview');
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:1');
   expect(screen.queryByAltText('Fotka receptu')).toBeNull();
   await user.upload(screen.getByLabelText('Pridať fotku'), file);
   await user.click(screen.getByRole('button', { name: 'Uložiť' }));
@@ -95,7 +96,7 @@ it('revokes a picked preview on unmount', async () => {
   await user.upload(screen.getByLabelText('Pridať fotku'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
   await screen.findByAltText('Fotka receptu');
   unmount();
-  expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview');
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:1');
 });
 
 it('shows save errors and keeps the form contents', async () => {
@@ -222,16 +223,25 @@ it('keeps an imported draft under StrictMode and clears the store only after a s
   expect(peekPendingDraft()).toBeNull();
 });
 
-it('revokes preview URLs of imported source images when the page unmounts', async () => {
+it('gives a remounted /novy fresh, non-revoked previews while the draft is still in the store', async () => {
   mockFetch({ 'GET /api/categories': () => jsonResponse(cats) });
   setPendingDraft({
     ...emptyDraft(), title: 'Z importu',
-    sourceImages: [{ kind: 'file', file: new Blob(['x']), previewUrl: 'blob:src' }],
+    photo: { kind: 'file', file: new Blob(['p']) },
+    sourceImages: [{ kind: 'file', file: new Blob(['x']) }],
   });
-  const { unmount } = renderPage('/novy');
-  await screen.findByAltText('Originál');
-  expect(revokeObjectURL).not.toHaveBeenCalled();
-  unmount();
-  expect(revokeObjectURL).toHaveBeenCalledWith('blob:src');
-  setPendingDraft(emptyDraft());
+  const first = renderPage('/novy');
+  const original = await screen.findByAltText('Originál');
+  expect(original).toHaveAttribute('src', expect.stringMatching(/^blob:/));
+  const firstUrls = [original.getAttribute('src'), screen.getByAltText('Fotka receptu').getAttribute('src')];
+  first.unmount();
+  expect(revokeObjectURL.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(firstUrls));
+
+  renderPage('/novy');
+  const again = await screen.findByAltText('Originál');
+  const revoked = revokeObjectURL.mock.calls.map((c) => c[0]);
+  const urls = [again.getAttribute('src'), screen.getByAltText('Fotka receptu').getAttribute('src')];
+  expect(urls.every((u) => u && !revoked.includes(u) && !firstUrls.includes(u))).toBe(true);
+  expect(createObjectURL).toHaveBeenCalledTimes(4);
+  clearPendingDraft();
 });

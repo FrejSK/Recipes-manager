@@ -1,9 +1,10 @@
 import type { Category } from '@recipes/core';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { ApiError } from '../api';
-import { fileRef, imageRefSrc, validateDraft, type ImageRef, type RecipeDraft } from '../lib/draft';
+import { fileRef, validateDraft, type ImageRef, type RecipeDraft } from '../lib/draft';
 import { fromFormState, toFormState, type FormState } from '../lib/form-state';
+import ImageRefView from './ImageRefView';
 import IngredientsEditor from './IngredientsEditor';
 import StepsEditor from './StepsEditor';
 
@@ -31,32 +32,12 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
   const [f, setF] = useState<FormState>(() => toFormState(initial));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const created = useRef(new Set<string>());
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setF((prev) => ({ ...prev, [key]: value }));
 
-  // Object URLs created here are released when the photo is replaced/removed or the form goes away.
-  useEffect(() => {
-    const urls = created.current;
-    return () => urls.forEach((u) => URL.revokeObjectURL(u));
-  }, []);
-
-  const releasePhoto = () => {
-    if (f.photo?.kind !== 'file') return;
-    created.current.delete(f.photo.previewUrl);
-    URL.revokeObjectURL(f.photo.previewUrl);
-  };
-
-  const dropPhoto = () => {
-    releasePhoto();
-    set('photo', null);
-  };
+  const dropPhoto = () => set('photo', null);
 
   const pickPhoto = (file: File | undefined) => {
-    if (!file) return;
-    releasePhoto();
-    const ref = fileRef(file);
-    if (ref.kind === 'file') created.current.add(ref.previewUrl);
-    set('photo', ref);
+    if (file) set('photo', fileRef(file));
   };
 
   const toggleCategory = (id: string) =>
@@ -86,7 +67,7 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
       {originals && originals.length > 0 ? (
         <div className="originals">
           {originals.map((ref, i) => (
-            <img key={i} alt="Originál" src={imageRefSrc(ref)} />
+            <ImageRefView key={i} alt="Originál" image={ref} />
           ))}
         </div>
       ) : null}
@@ -130,7 +111,7 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
       <textarea aria-label="Poznámky" rows={4} value={f.notes} onChange={(e) => set('notes', e.target.value)} />
 
       <h2>Fotka</h2>
-      {f.photo ? <img className="recipe-photo" alt="Fotka receptu" src={imageRefSrc(f.photo)} /> : null}
+      {f.photo ? <ImageRefView className="recipe-photo" alt="Fotka receptu" image={f.photo} /> : null}
       <div className="photo-actions">
         <label className="file-label">
           Pridať fotku

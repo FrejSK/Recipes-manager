@@ -10,7 +10,7 @@ import type { ImagePayload, RecipePayload } from '../../shared/api-types';
 
 export type ImageRef =
   | { kind: 'stored'; id: string }
-  | { kind: 'file'; file: Blob; previewUrl: string }
+  | { kind: 'file'; file: Blob }
   | { kind: 'remote'; url: string };
 
 export type RecipeDraft = Omit<RecipeInput, 'photo' | 'sourceImages'> & {
@@ -41,7 +41,7 @@ export function emptyDraft(): RecipeDraft {
   };
 }
 
-export const fileRef = (file: Blob): ImageRef => ({ kind: 'file', file, previewUrl: URL.createObjectURL(file) });
+export const fileRef = (file: Blob): ImageRef => ({ kind: 'file', file });
 
 export function extractedToDraft(res: ExtractResponse, categories: Category[], source: DraftSource): RecipeDraft {
   const r = res.recipe;
@@ -75,13 +75,6 @@ export function recipeToDraft(r: Recipe): RecipeDraft {
 
 export function validateDraft(d: RecipeDraft): string | null {
   return d.title.trim() === '' ? 'Recept musí mať názov.' : null;
-}
-
-/** URL to display an ImageRef. */
-export function imageRefSrc(ref: ImageRef): string {
-  if (ref.kind === 'stored') return `/api/images/${ref.id}`;
-  if (ref.kind === 'file') return ref.previewUrl;
-  return ref.url;
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { Category, ExtractResponse, Recipe } from '@recipes/core';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   draftToFormData,
@@ -75,8 +75,6 @@ describe('toFormState / fromFormState', () => {
 
 describe('draft helpers', () => {
   it('extractedToDraft maps categories, photo and file sources', () => {
-    URL.createObjectURL ??= () => '';
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     const res: ExtractResponse = {
       recipe: {
         title: 'Kapustnica', servings: 6, prepMinutes: null, cookMinutes: null, totalMinutes: null,
@@ -88,9 +86,8 @@ describe('draft helpers', () => {
     const d = extractedToDraft(res, categories, { kind: 'images', files: [blob] });
     expect(d.categoryIds).toEqual(['c1']);
     expect(d.photo).toEqual({ kind: 'remote', url: 'https://x.sk/p.jpg' });
-    expect(d.sourceImages).toEqual([{ kind: 'file', file: blob, previewUrl: 'blob:x' }]);
+    expect(d.sourceImages).toEqual([{ kind: 'file', file: blob }]);
     expect(d.ingredientGroups).toEqual([{ name: null, items: [] }]);
-    vi.restoreAllMocks();
   });
 
   it('recipeToDraft turns image ids into stored refs', () => {
@@ -125,8 +122,8 @@ describe('draftToFormData', () => {
   it('puts files in fields f0, f1... and references them as uploads', () => {
     const d: RecipeDraft = {
       ...emptyDraft(), title: 'A',
-      photo: { kind: 'file', file, previewUrl: 'blob:1' },
-      sourceImages: [{ kind: 'file', file, previewUrl: 'blob:2' }, { kind: 'remote', url: 'https://x/y.jpg' }],
+      photo: { kind: 'file', file },
+      sourceImages: [{ kind: 'file', file }, { kind: 'remote', url: 'https://x/y.jpg' }],
     };
     const fd = draftToFormData(d, 'create');
     const p = read(fd);
