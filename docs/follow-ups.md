@@ -50,15 +50,14 @@ Stav k 2026-11-24, vetva `feature/recipes-app`. Od 2026-11-25 server namiesto Cl
 
 Stav k 2026-12-05, vetva `feature/web-app`: webová verzia (`web/`, Worker `recepty-web`) je implementovaná a pokrytá automatickými testami. Nenasadená. Postup je v [web/README.md](../web/README.md).
 
-### Kroky pre vývojára (K1 až K5)
+### Kroky pre vývojára (K1, K3, K4, K5)
 
-Poradie pri prvom nasadení: K1, migrácia a `deploy`, K2, K3, prvé prihlásenie správcu, K5 (pred pozvaním ľudí), K4. Tajné hodnoty sa dajú vložiť až keď Worker existuje a platia hneď. Web je samostatný, od `recepty-extract` nezávisí.
+Poradie pri prvom nasadení: K1, migrácia a `deploy`, K3, registrácia a schválenie správcu príkazom, K5 (pred pozvaním ľudí), K4 (číslovanie zostalo, K2 sa nepoužíva). Tajné hodnoty sa dajú vložiť až keď Worker existuje a platia hneď. Web je samostatný, od `recepty-extract` nezávisí.
 
 - [ ] **K1: D1 a KV.** `npx.cmd wrangler login`, `npx.cmd wrangler d1 create recepty-web` a `npx.cmd wrangler kv namespace create IMAGES`; vypísané `id` zapíš do `web/wrangler.toml` a nastav `ADMIN_EMAIL`.
 - [ ] **Nasadenie.** `npm.cmd run db:migrate:remote -w web`, potom `npm.cmd run deploy -w web` (vypíše adresu `https://recepty-web.<účet>.workers.dev`).
-- [ ] **K2: Google Cloud.** Projekt, OAuth consent screen *External*, rozsahy `openid email profile`, stav *In production* (nie *Testing*). OAuth klient *Web application* s návratovými adresami `https://recepty-web.<účet>.workers.dev/api/auth/google/callback` (adresa z `deploy`) a `http://localhost:5173/api/auth/google/callback`.
-- [ ] **K3: Tajné hodnoty.** Až po prvom `deploy`: `npx.cmd wrangler secret put` (v `web/`) pre `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY` (kľúč z https://aistudio.google.com/apikey, stačí bezplatný plán). Nové nasadenie netreba. Rovnaké hodnoty do `web/.dev.vars`.
-- [ ] **Prvé prihlásenie správcu** cez Google (e-mail = `ADMIN_EMAIL`).
+- [ ] **K3: Tajná hodnota.** Až po prvom `deploy`: `npx.cmd wrangler secret put GEMINI_API_KEY` (v `web/`; kľúč z https://aistudio.google.com/apikey, stačí bezplatný plán). Nové nasadenie netreba. Rovnaká hodnota do `web/.dev.vars`.
+- [ ] **Prvé prihlásenie správcu.** Zaregistruj sa na stránke s e-mailom z `ADMIN_EMAIL` a heslom (žiadosť čaká), potom sa raz schváľ (v `web/`): `npx.cmd wrangler d1 execute recepty-web --remote --command "UPDATE users SET status = 'approved' WHERE email = 'tvoj@email'"`. Web e-maily neoveruje; príkaz vie spustiť iba človek s prístupom k tvojmu Cloudflare účtu. Ak sa s tvojím e-mailom zaregistroval niekto iný skôr: `DELETE FROM users WHERE email = '…'` a zaregistruj sa sám. Potom sa odhlás a prihlás (alebo obnov stránku); v menu pribudne Používatelia.
 - [ ] **K5 (pred pozvaním ľudí): CPU pri hesle.** Správca si na stránke Účet nastaví heslo, odhlási sa a prihlási sa s ním niekoľkokrát; v dashboarde (Workers, `recepty-web`, Metrics/Logs) skontroluj čas CPU. Ak prihlásenia zlyhávajú pre limit CPU, zníž `PASSWORD_ITERATIONS` a nasaď znova. Existujúci používatelia sa prehashujú automaticky pri najbližšom úspešnom prihlásení; ak sa prihlásenie pre limit CPU nedokončí vôbec, správca pošle „Odkaz na nové heslo“. Potom urob jeden import zo screenshotov (niekoľko obrázkov) a jeden import z odkazu na veľkú stránku a skontroluj CPU (Metrics alebo `npx.cmd wrangler tail`); čakanie na Gemini sa do limitu CPU nepočíta, spracovanie veľkej stránky alebo obrázkov áno. Ak import z veľkej stránky limit prekročí, uprednostni screenshoty alebo zníž `MAX_PAGE_BYTES` v `web/src/worker/extract/fetch-page.ts` a nasaď znova; pri prekročení limitu používateľ uvidí všeobecnú chybu a import sa započíta do denného limitu. Podrobnosti: web/README.md, K5.
 - [ ] **K4: Denné limity importov (voliteľné).** `USER_DAILY_EXTRACT_LIMIT` (20) a `TOTAL_DAILY_EXTRACT_LIMIT` (100) v `web/wrangler.toml`; zmena znamená nové nasadenie. Bezplatný Gemini má vlastný denný limit.
 
@@ -69,11 +68,12 @@ Poradie pri prvom nasadení: K1, migrácia a `deploy`, K2, K3, prvé prihláseni
 
 ### Ručná skúška (lokálne aj po nasadení)
 
-Lokálne: `web/.dev.vars` so skutočnými Google kľúčmi, `GEMINI_API_KEY` a `ADMIN_EMAIL`, `npm.cmd run db:migrate:local -w web`, `npm.cmd run dev -w web` (`http://localhost:5173`). AI import beží priamo vo Workeri, druhý server netreba.
+Lokálne: `web/.dev.vars` s `GEMINI_API_KEY` a `ADMIN_EMAIL`, `npm.cmd run db:migrate:local -w web`, `npm.cmd run dev -w web` (`http://localhost:5173`). AI import beží priamo vo Workeri, druhý server netreba.
 
-Automatická lokálna skúška (health, registrácia, `/api/me`, SPA) už prebehla bez Google kľúčov; ostatné treba prejsť ručne:
+Automatická lokálna skúška (health, registrácia, `/api/me`, SPA) už prebehla; ostatné treba prejsť ručne:
 
-- [ ] Admin sa prihlási cez Google (e-mail = `ADMIN_EMAIL`) a vidí správu používateľov.
+- [ ] Čakajúci účet s e-mailom z `ADMIN_EMAIL` nemá v menu Používatelia (nemá práva správcu).
+- [ ] Po príkaze `UPDATE users SET status = 'approved' …` (`--local` lokálne, `--remote` po nasadení) a novom prihlásení má v menu Používatelia a má predvolené kategórie.
 - [ ] V inom prehliadači (alebo súkromnom okne) sa zaregistruje druhý účet heslom; vidí „Čakáš na schválenie. Daj vedieť správcovi.“.
 - [ ] Admin druhý účet schváli; druhý účet po obnovení vidí zoznam receptov a predvolené kategórie.
 - [ ] Druhý účet vytvorí recept ručne s fotkou, uloží, upraví (zmení text aj fotku) a zmaže; fotka sa po zmazaní nenačíta.
@@ -83,7 +83,7 @@ Automatická lokálna skúška (health, registrácia, `/api/me`, SPA) už prebeh
 - [ ] Limity importov: s nízkym `USER_DAILY_EXTRACT_LIMIT` (napr. 1) druhý import ukáže „Dnes si už načítal veľa receptov…“.
 - [ ] Admin druhý účet zablokuje; druhý účet je pri najbližšej požiadavke odhlásený a vidí „Prístup bol zamietnutý.“.
 - [ ] Admin vytvorí odkaz na nové heslo; odkaz funguje raz (druhé použitie ukáže chybu) a po nastavení hesla sú ostatné sessions zrušené.
-- [ ] Zmena hesla v časti Účet; pripojenie Google k existujúcemu účtu s rovnakým e-mailom.
+- [ ] Zmena hesla v časti Účet.
 - [ ] Nahrávanie obrázkov v skutočnom prehliadači: malé PNG, veľká fotka z mobilu (viac ako 5 MB pôvodne; po zmenšení sa musí uložiť) a súbor HEIC (iPhone). Over, že každý sa zobrazí a pri HEIC buď prebehne konverzia, alebo je zrozumiteľná chyba.
 - [ ] Rozloženie na mobilnej šírke aj na počítači (jeden stĺpec, max. 720 px).
 - [ ] Po nasadení: sledovanie KV zápisov (1 000 za deň) a CPU v dashboarde.

@@ -25,7 +25,6 @@ spustil `npm.ps1`/`npx.ps1`, ktoré predvolené nastavenie Windows blokuje).
 
 - Node.js (pozri `INSTALLED.md` v koreni repozitára) a `npm.cmd install` v koreni.
 - Bezplatný účet na Cloudflare.
-- Google účet pre OAuth klienta (krok K2) a pre prihlásenie správcu.
 - API kľúč pre Gemini z Google AI Studio (https://aistudio.google.com/apikey).
   Stačí bezplatný plán; má vlastný denný limit požiadaviek.
 
@@ -45,11 +44,9 @@ spustil `npm.ps1`/`npx.ps1`, ktoré predvolené nastavenie Windows blokuje).
    Copy-Item web\.dev.vars.example web\.dev.vars
    ```
 
-   Doplň `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` a `GEMINI_API_KEY`.
-   Pre lokálnu skúšku môžeš do `.dev.vars` pridať aj
-   `ADMIN_EMAIL=tvoj@gmail.com`, ktorý prebije hodnotu z `wrangler.toml`.
-   Bez skutočných Google kľúčov funguje registrácia a prihlásenie heslom,
-   nefunguje prihlásenie cez Google.
+   Doplň `GEMINI_API_KEY`. Pre lokálnu skúšku môžeš do `.dev.vars` pridať aj
+   `ADMIN_EMAIL=tvoj@email`, ktorý prebije hodnotu z `wrangler.toml`.
+   Prihlásenie je iba e-mailom a heslom.
 
 2. Vytvor lokálnu databázu (použije sa lokálna D1 v `web/.wrangler/`):
 
@@ -67,22 +64,26 @@ spustil `npm.ps1`/`npx.ps1`, ktoré predvolené nastavenie Windows blokuje).
    a KV). AI import funguje aj lokálne, stačí platný `GEMINI_API_KEY` v
    `.dev.vars`; žiadny druhý server netreba.
 
+4. Správcu lokálne schváliš rovnako ako po nasadení (pozri Prvé prihlásenie
+   správcu), len s `--local` namiesto `--remote`.
+
 Testy: `npm.cmd test -w web`, kontrola typov: `npm.cmd run typecheck -w web`,
 zostavenie: `npm.cmd run build -w web`.
 
-## Kroky, ktoré robíš sám (K1 až K5)
+## Kroky, ktoré robíš sám (K1, K3, K4, K5)
 
-Poradie pri prvom nasadení (tajné hodnoty sa dajú vložiť až keď Worker
+Číslovanie zostalo z pôvodného návrhu; K2 sa nepoužíva.
+
+Poradie pri prvom nasadení (tajná hodnota sa dá vložiť až keď Worker
 existuje, preto je `deploy` pred K3):
 
 1. K1: prihlásenie, D1, KV, ich id a `ADMIN_EMAIL` v `wrangler.toml`.
 2. `db:migrate:remote` a `deploy` (vypíše adresu Workera).
-3. K2: Google OAuth klient; návratová adresa vychádza z vypísanej adresy.
-4. K3: tajné hodnoty `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-   `GEMINI_API_KEY`. Platia hneď, nové nasadenie netreba.
-5. Prvé prihlásenie správcu cez Google.
-6. K5: meranie CPU pred pozvaním ľudí.
-7. K4 (voliteľné): úprava denných limitov importov.
+3. K3: tajná hodnota `GEMINI_API_KEY`. Platí hneď, nové nasadenie netreba.
+4. Zaregistruj sa na stránke s `ADMIN_EMAIL` a heslom a raz sa schváľ
+   príkazom (pozri Prvé prihlásenie správcu).
+5. K5: meranie CPU pred pozvaním ľudí.
+6. K4 (voliteľné): úprava denných limitov importov.
 
 ### K1: D1 a KV
 
@@ -94,42 +95,26 @@ npx.cmd wrangler kv namespace create IMAGES
 ```
 
 Vypísané `database_id` a `id` zapíš do `web/wrangler.toml` namiesto nulových
-zástupných hodnôt. Tamže nastav `ADMIN_EMAIL` na svoj Google e-mail. Súbor
+zástupných hodnôt. Tamže nastav `ADMIN_EMAIL` na svoj e-mail. Súbor
 `wrangler.toml` s týmito id sa môže commitnúť (nie sú tajné). Prihlasovacie
 priečinky Wrangleru sú už zapísané v `INSTALLED.md`.
 
 Potom pokračuj sekciou Prvé nasadenie nižšie (migrácia a `deploy`) a až
-potom K2 a K3.
+potom K3.
 
-### K2: Google Cloud (prihlásenie cez Google)
+### K3: Tajná hodnota
 
-1. V Google Cloud Console vytvor projekt.
-2. OAuth consent screen: typ *External*, rozsahy `openid`, `email`, `profile`,
-   stav publikovania *In production* (nie *Testing*, inak sa tokeny po 7 dňoch
-   zneplatnia a prihlásiť sa môžu len testovací používatelia).
-3. Vytvor OAuth klienta typu *Web application* s týmito autorizovanými návratovými
-   adresami (redirect URI):
-   - adresa vypísaná príkazom `deploy` s koncovkou
-     `/api/auth/google/callback`, teda
-     `https://recepty-web.<účet>.workers.dev/api/auth/google/callback`
-   - `http://localhost:5173/api/auth/google/callback`
-4. Client ID a Client secret použiješ v K3.
-
-### K3: Tajné hodnoty
-
-Tajné hodnoty sa dajú vložiť až keď Worker existuje, teda po prvom `deploy`.
-Platia okamžite, nové nasadenie netreba. Pre nasadenú verziu (každý príkaz si
-vypýta hodnotu, vlož ju a potvrď Enterom):
+Tajná hodnota sa dá vložiť až keď Worker existuje, teda po prvom `deploy`.
+Platí okamžite, nové nasadenie netreba. Pre nasadenú verziu (príkaz si vypýta
+hodnotu, vlož ju a potvrď Enterom):
 
 ```powershell
 cd web
-npx.cmd wrangler secret put GOOGLE_CLIENT_ID
-npx.cmd wrangler secret put GOOGLE_CLIENT_SECRET
 npx.cmd wrangler secret put GEMINI_API_KEY
 ```
 
-Rovnaké tri hodnoty patria lokálne do `web/.dev.vars`. Nikdy ich nevkladaj
-priamo do príkazu ani do gitu.
+Rovnaká hodnota patrí lokálne do `web/.dev.vars`. Nikdy ju nevkladaj priamo do
+príkazu ani do gitu.
 
 ### K4: Denné limity importov
 
@@ -181,27 +166,44 @@ npm.cmd run deploy -w web
 
 Prvý príkaz založí tabuľky vo vzdialenej D1, druhý zostaví klienta a nasadí
 Worker. Na konci sa vypíše URL `https://recepty-web.<účet>.workers.dev`; podľa
-nej nastav návratovú adresu v K2 a potom vlož tajné hodnoty v K3 (až teraz, keď
-Worker existuje; nové nasadenie netreba). Pri ďalších zmenách schémy pribudnú
+nej si otvor web. Potom vlož tajnú hodnotu v K3 (až teraz, keď Worker
+existuje; nové nasadenie netreba). Pri ďalších zmenách schémy pribudnú
 nové súbory v `web/migrations/` a znova sa spustí `db:migrate:remote`.
 
 ## Prvé prihlásenie správcu
 
-Práva správcu má iba účet, ktorého e-mail je `ADMIN_EMAIL` a ktorý je pripojený
-cez Google. Registrácia heslom na tento e-mail je bežná čakajúca žiadosť bez
-práv správcu.
+Práva správcu má iba účet, ktorého e-mail je `ADMIN_EMAIL` a ktorý je
+schválený. Registrácia na tento e-mail je bežná čakajúca žiadosť bez práv
+správcu.
 
-1. Otvor nasadenú adresu a vyber prihlásenie cez Google s účtom, ktorého e-mail
-   je `ADMIN_EMAIL`.
-2. V menu pribudne správa používateľov: tu schvaľuješ, zamietaš a blokuješ
-   žiadosti a vieš vytvoriť odkaz na nové heslo (platí 24 hodín a len raz).
-3. Pred pozvaním ďalších ľudí urob meranie CPU (K5).
+1. Otvor nasadenú adresu a zaregistruj sa s e-mailom z `ADMIN_EMAIL` a heslom.
+   Žiadosť bude čakať.
+2. Raz sa schváľ príkazom (v `web/`; e-mail nahraď svojím):
+
+   ```powershell
+   npx.cmd wrangler d1 execute recepty-web --remote --command "UPDATE users SET status = 'approved' WHERE email = 'tvoj@email'"
+   ```
+
+   Prečo takto: web e-maily neoveruje, preto si správcovské práva nemôže
+   vybrať cudzí človek, ktorý sa zaregistruje s tvojím e-mailom. Príkaz vie
+   spustiť iba človek s prístupom k tvojmu Cloudflare účtu.
+3. Odhlás sa a prihlás, alebo obnov stránku. Server schválenie dokončí
+   (založí predvolené kategórie) a v menu pribudne Používatelia: tu schvaľuješ,
+   zamietaš a blokuješ žiadosti a vieš vytvoriť odkaz na nové heslo (platí
+   24 hodín a len raz).
+4. Pred pozvaním ďalších ľudí urob meranie CPU (K5) a potom prípadne uprav
+   limity (K4).
+
+Ak sa s tvojím e-mailom zaregistroval niekto iný skôr, zmaž jeho riadok
+(`npx.cmd wrangler d1 execute recepty-web --remote --command "DELETE FROM users WHERE email = 'tvoj@email'"`)
+a zaregistruj sa sám.
 
 ## Zmena správcu
 
 Zmeň `ADMIN_EMAIL` v `web/wrangler.toml` a znova nasaď (`npm.cmd run deploy -w web`).
-Nový správca sa musí prihlásiť cez Google s týmto e-mailom. Starý účet o práva
-správcu príde hneď po nasadení.
+Účet nového správcu musí byť schválený: starý správca ho schváli v zozname
+Používatelia, alebo ho schváliš rovnakým príkazom ako v Prvom prihlásení
+správcu. Starý účet o práva správcu príde hneď po nasadení.
 
 ## Sledovanie limitov
 
