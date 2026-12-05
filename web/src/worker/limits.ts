@@ -33,3 +33,25 @@ export async function recordLoginFailure(db: D1Database, email: string, now: Dat
 export async function clearLoginFailures(db: D1Database, email: string): Promise<void> {
   await db.prepare('DELETE FROM failed_logins WHERE email = ?').bind(normalizeEmail(email)).run();
 }
+
+/**
+ * Atomically counts one extract call for the user's current UTC day.
+ * Returns false (without counting) once the daily limit is reached.
+ */
+export async function takeExtractQuota(
+  db: D1Database,
+  userId: string,
+  limit: number,
+  now: Date,
+): Promise<boolean> {
+  if (limit <= 0) return false;
+  const day = now.toISOString().slice(0, 10);
+  const res = await db
+    .prepare(
+      `INSERT INTO extract_usage (user_id, day, count) VALUES (?, ?, 1)
+       ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1 WHERE count < ?`,
+    )
+    .bind(userId, day, limit)
+    .run();
+  return res.meta.changes > 0;
+}
