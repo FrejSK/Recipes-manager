@@ -1213,13 +1213,34 @@ button.chip.chip-new {
 }
 
 .chip-input {
-  padding-left: 4px;
+  padding: 2px 2px 2px 4px;
+  width: min(100%, 20rem);
 }
 
-.chip-input input {
-  width: 11rem;
-  max-width: 100%;
+/* The pill draws the focus ring, so the field inside stays borderless. */
+.chip-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.chip-input input:not([type='checkbox']):not([type='radio']):not([type='file']) {
+  display: inline-block;
+  flex: 1 1 auto;
+  width: auto;
   min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 10px;
   border: 0;
+  border-radius: 999px;
   background: transparent;
+  box-shadow: none;
+}
+
+.chip-input input:not([type='checkbox']):not([type='radio']):not([type='file']):focus-visible {
+  outline: none;
+}
+
+.chip-input .icon-button {
+  flex: none;
 }
