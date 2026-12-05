@@ -13,7 +13,9 @@
     "db:migrate:remote": "wrangler d1 migrations apply recepty-web --remote"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@recipes/core": "*",
+    "entities": "^9.0.0",
     "hono": "^4.13.23",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

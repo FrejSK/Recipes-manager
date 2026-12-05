@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { vi, type Mock } from 'vitest';
 
 import type { Env } from '../../src/worker/env';
 import { createD1 } from './d1-sqlite';
@@ -48,24 +47,24 @@ export function makeEnv(overrides: Partial<Env> = {}): {
   env: Env;
   db: D1Database;
   kv: FakeKV;
-  extract: { fetch: Mock };
 } {
   const db = createD1();
   for (const f of readdirSync(migrationsDir).filter((n) => n.endsWith('.sql')).sort()) {
     (db as unknown as { exec: (s: string) => void }).exec(readFileSync(join(migrationsDir, f), 'utf8'));
   }
   const kv = new FakeKV();
-  const extract = { fetch: vi.fn(async () => new Response('{}', { status: 200 })) };
   const env = {
     DB: db,
     IMAGES: kv as unknown as KVNamespace,
-    EXTRACT: extract as unknown as Fetcher,
     ADMIN_EMAIL: 'admin@example.com',
     USER_DAILY_EXTRACT_LIMIT: '20',
+    TOTAL_DAILY_EXTRACT_LIMIT: '100',
+    GEMINI_API_KEY: 'test-gemini-key',
+    GEMINI_MODEL: 'test-model',
+    GEMINI_FALLBACK_MODEL: '',
     GOOGLE_CLIENT_ID: 'test-client-id',
     GOOGLE_CLIENT_SECRET: 'test-client-secret',
-    EXTRACT_APP_TOKEN: 'test-app-token',
     ...overrides,
   } as Env;
-  return { env, db: env.DB, kv, extract };
+  return { env, db: env.DB, kv };
 }

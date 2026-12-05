@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { clearLoginFailures, isLoginLocked, recordLoginFailure } from '../../src/worker/limits';
+import { clearLoginFailures, isLoginLocked, recordLoginFailure, takeExtractQuota } from '../../src/worker/limits';
 import { makeEnv } from './fakes';
 
 const t0 = new Date('2026-01-01T10:00:00Z');
@@ -40,5 +40,46 @@ describe('login limits', () => {
     for (let i = 0; i < 10; i++) await recordLoginFailure(DB, 'a@x.sk', t0);
     await clearLoginFailures(DB, 'a@x.sk');
     expect(await isLoginLocked(DB, 'a@x.sk', t0)).toBe(false);
+  });
+});
+
+describe('takeExtractQuota', () => {
+  const day = new Date('2026-12-05T10:00:00Z');
+  const counts = async (DB: D1Database) =>
+    (await DB.prepare('SELECT user_id, count FROM extract_usage ORDER BY user_id').all()).results;
+
+  it('stops a user at their own limit', async () => {
+    const { db: DB } = makeEnv();
+    expect(await takeExtractQuota(DB, 'u1', 2, 100, day)).toBe(true);
+    expect(await takeExtractQuota(DB, 'u1', 2, 100, day)).toBe(true);
+    expect(await takeExtractQuota(DB, 'u1', 2, 100, day)).toBe(false);
+    expect(await takeExtractQuota(DB, 'u2', 2, 100, day)).toBe(true);
+  });
+
+  it('stops everyone at the day total without changing counters', async () => {
+    const { db: DB } = makeEnv();
+    expect(await takeExtractQuota(DB, 'u1', 10, 3, day)).toBe(true);
+    expect(await takeExtractQuota(DB, 'u2', 10, 3, day)).toBe(true);
+    expect(await takeExtractQuota(DB, 'u1', 10, 3, day)).toBe(true);
+    const before = await counts(DB);
+    expect(await takeExtractQuota(DB, 'u1', 10, 3, day)).toBe(false);
+    expect(await takeExtractQuota(DB, 'u2', 10, 3, day)).toBe(false);
+    expect(await takeExtractQuota(DB, 'u3', 10, 3, day)).toBe(false);
+    expect(await counts(DB)).toEqual(before);
+  });
+
+  it('starts counting again on a new UTC day', async () => {
+    const { db: DB } = makeEnv();
+    expect(await takeExtractQuota(DB, 'u1', 1, 1, day)).toBe(true);
+    expect(await takeExtractQuota(DB, 'u1', 1, 1, day)).toBe(false);
+    expect(await takeExtractQuota(DB, 'u1', 1, 1, new Date('2026-12-06T00:00:01Z'))).toBe(true);
+  });
+
+  it('refuses when either limit is 0 or negative', async () => {
+    const { db: DB } = makeEnv();
+    expect(await takeExtractQuota(DB, 'u1', 0, 100, day)).toBe(false);
+    expect(await takeExtractQuota(DB, 'u1', 5, 0, day)).toBe(false);
+    expect(await takeExtractQuota(DB, 'u1', -1, 100, day)).toBe(false);
+    expect(await counts(DB)).toEqual([]);
   });
 });

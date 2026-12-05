@@ -1,6 +1,9 @@
 import { Hono } from 'hono';
 
 import type { AppDeps, AppEnv } from './env';
+import { createGeminiAI, DEFAULT_MODEL } from './extract/ai';
+import { extract } from './extract/extract';
+import { fetchPage } from './extract/fetch-page';
 import { apiError } from './http';
 import { csrf, loadSession } from './middleware';
 import { registerAccountRoutes } from './routes/account';
@@ -19,6 +22,12 @@ export function createApp(
   const deps: AppDeps = {
     now: () => new Date(),
     fetch: (...args) => fetch(...args),
+    makeExtractor: (env) => {
+      const ai = createGeminiAI(env.GEMINI_API_KEY, env.GEMINI_MODEL || DEFAULT_MODEL, undefined, {
+        fallbackModel: env.GEMINI_FALLBACK_MODEL,
+      });
+      return (req) => extract(req, { ai, fetchPage });
+    },
     ...overrides,
   };
   const app = new Hono<AppEnv>();

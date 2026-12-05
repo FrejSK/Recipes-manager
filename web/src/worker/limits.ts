@@ -35,23 +35,27 @@ export async function clearLoginFailures(db: D1Database, email: string): Promise
 }
 
 /**
- * Atomically counts one extract call for the user's current UTC day.
- * Returns false (without counting) once the daily limit is reached.
+ * Atomically counts one extract call for the current UTC day, in a single statement:
+ * it is counted only while the user is under `userLimit` AND the sum over all users
+ * for the day is under `totalLimit`. Returns false (without counting) otherwise.
  */
 export async function takeExtractQuota(
   db: D1Database,
   userId: string,
-  limit: number,
+  userLimit: number,
+  totalLimit: number,
   now: Date,
 ): Promise<boolean> {
-  if (limit <= 0) return false;
+  if (userLimit <= 0 || totalLimit <= 0) return false;
   const day = now.toISOString().slice(0, 10);
   const res = await db
     .prepare(
-      `INSERT INTO extract_usage (user_id, day, count) VALUES (?, ?, 1)
-       ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1 WHERE count < ?`,
+      `INSERT INTO extract_usage (user_id, day, count)
+       SELECT ?, ?, 1 WHERE (SELECT COALESCE(SUM(count), 0) FROM extract_usage WHERE day = ?) < ?
+       ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1
+         WHERE count < ? AND (SELECT COALESCE(SUM(count), 0) FROM extract_usage WHERE day = ?) < ?`,
     )
-    .bind(userId, day, limit)
+    .bind(userId, day, day, totalLimit, userLimit, day, totalLimit)
     .run();
   return res.meta.changes > 0;
 }
