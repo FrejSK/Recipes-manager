@@ -2,6 +2,28 @@
 
 Dátum: 2026-12-05
 
+> **Zmena 2026-12-05: bez prihlásenia cez Google.** Vývojár sa rozhodol, že
+> prihlásenie cez Google nechce. Táto zmena má prednosť pred všetkým nižšie,
+> čo spomína Google (OAuth, prepojenie účtov, `GOOGLE_CLIENT_ID`,
+> `GOOGLE_CLIENT_SECRET`, značka „Google“ v zozname používateľov):
+>
+> - Prihlásiť sa dá iba **e-mailom a heslom**. Kód prihlásenia cez Google,
+>   jeho stránky, tlačidlá a tajné hodnoty z webu zmiznú. Stĺpec
+>   `google_sub` v D1 zostáva (bez migrácie), iba sa nepoužíva.
+> - **Admin** je účet, ktorého e-mail je `ADMIN_EMAIL` **a ktorý je
+>   schválený**. Vývojár sa zaregistruje heslom ako ktokoľvek iný (žiadosť
+>   čaká) a svoj účet schváli **raz jedným príkazom**
+>   `wrangler d1 execute … --remote` (`UPDATE users SET status = 'approved'
+>   WHERE email = '…'`). Ten vie spustiť iba človek s prístupom k jeho
+>   Cloudflare účtu, takže cudzí človek, ktorý by sa zaregistroval s e-mailom
+>   admina, práva nezíska (jeho žiadosť len čaká; vývojár ju zamietne
+>   príkazom alebo zmaže riadok).
+> - Účet schválený takým príkazom (`status = 'approved'`, `approved_at`
+>   prázdne) server pri najbližšej požiadavke dokončí ako bežné prvé
+>   schválenie: nastaví `approved_at` a založí predvolené kategórie.
+> - Účet bez hesla (vznikol by iba cez Google) si heslo nastaví v Účte, kým
+>   je prihlásený; inak mu admin pošle „Odkaz na nové heslo“.
+
 ## Prečo
 
 Recepty chce používať aj rodina a známi, nielen mama na telefóne. Chceme
