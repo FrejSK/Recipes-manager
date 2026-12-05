@@ -46,6 +46,25 @@ describe('middleware', () => {
     expect(r2.status).toBe(200);
   });
 
+  it.each(['blocked', 'rejected'] as const)(
+    '%s používateľ: requireApproved → 403, requireUser → 200',
+    async (status) => {
+      const { env } = makeEnv();
+      const { cookie } = await signIn(env, { status });
+      expect((await call(testApp(), env, 'GET', '/api/t/approved', { cookie })).status).toBe(403);
+      expect((await call(testApp(), env, 'GET', '/api/t/user', { cookie })).status).toBe(200);
+    },
+  );
+
+  it.each(['blocked', 'rejected', 'pending'] as const)(
+    '%s admin-email s Google → requireAdmin 403',
+    async (status) => {
+      const { env } = makeEnv();
+      const { cookie } = await signIn(env, { email: 'admin@example.com', google: true, status });
+      expect((await call(testApp(), env, 'GET', '/api/t/admin', { cookie })).status).toBe(403);
+    },
+  );
+
   it('ne-admin na requireAdmin → 403, admin s Google → 200', async () => {
     const { env } = makeEnv();
     const user = await signIn(env, { email: 'x@example.com' });

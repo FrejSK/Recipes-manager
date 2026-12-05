@@ -44,6 +44,8 @@ export const requireApproved: MiddlewareHandler<AppEnv> = async (c, next) => {
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
   const user = c.get('user');
   if (!user) return apiError(c, 'unauthorized', 401);
-  if (!isAdmin(user, c.env.ADMIN_EMAIL)) return apiError(c, 'forbidden', 403);
+  if (user.status !== 'approved' || !isAdmin(user, c.env.ADMIN_EMAIL)) {
+    return apiError(c, 'forbidden', 403);
+  }
   await next();
 };
