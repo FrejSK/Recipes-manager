@@ -9,6 +9,7 @@ type Props = {
   isSelf: boolean;
   onAction(action: UserAction): void;
   onResetLink(): Promise<string>;
+  onDelete(): void;
 };
 
 /** 1 recept, 2-4 recepty, 0 and 5+ receptov. */
@@ -18,7 +19,7 @@ export function recipesLabel(n: number): string {
   return `${n} receptov`;
 }
 
-export default function UserRow({ user, isSelf, onAction, onResetLink }: Props) {
+export default function UserRow({ user, isSelf, onAction, onResetLink, onDelete }: Props) {
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -74,6 +75,11 @@ export default function UserRow({ user, isSelf, onAction, onResetLink }: Props) 
                 Zablokovať
               </button>
             </>
+          )}
+          {!user.isAdmin && (
+            <button type="button" className="danger" onClick={onDelete}>
+              Zmazať účet
+            </button>
           )}
         </div>
       )}

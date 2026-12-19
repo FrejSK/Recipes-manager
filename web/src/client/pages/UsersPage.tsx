@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { AdminUser } from '../../shared/api-types';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { useMe } from '../auth';
+import { errorMessage } from '../lib/messages';
 import UserRow, { type UserAction } from '../components/UserRow';
 
 const ACTION_ERROR = 'Akciu sa nepodarilo vykonať.';
@@ -47,6 +48,18 @@ export default function UsersPage() {
     }
   }
 
+  async function remove(u: AdminUser) {
+    if (!window.confirm(`Zmazať účet „${u.name}“ (${u.email})? Zmažú sa aj všetky jeho recepty a fotky. Nedá sa to vrátiť.`)) return;
+    setError(null);
+    try {
+      await api<void>(`/api/admin/users/${u.id}`, { method: 'DELETE' });
+    } catch (e) {
+      setError(e instanceof ApiError && e.code === 'cannot_delete_admin' ? errorMessage(e.code) : ACTION_ERROR);
+      return;
+    }
+    setUsers((list) => list.filter((x) => x.id !== u.id));
+  }
+
   const sections: { title: string; items: AdminUser[] }[] = [
     { title: 'Čakajú na schválenie', items: users.filter((u) => u.status === 'pending') },
     { title: 'Schválení', items: users.filter((u) => u.status === 'approved') },
@@ -79,6 +92,7 @@ export default function UsersPage() {
                     isSelf={u.id === me?.id}
                     onAction={(a) => void act(u.id, a)}
                     onResetLink={() => resetLink(u.id)}
+                    onDelete={() => void remove(u)}
                   />
                 ))}
               </ul>

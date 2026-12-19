@@ -5,7 +5,10 @@ import { randomToken, sha256Hex } from '../crypto';
 import type { AppEnv } from '../env';
 import { apiError } from '../http';
 import { requireAdmin } from '../middleware';
-import { approveUser, findUserById } from '../users-repo';
+import { deleteImages } from '../images';
+import { errorInfo } from '../extract/log';
+import type { UserRow } from '../users-repo';
+import { approveUser, findUserById, isAdmin } from '../users-repo';
 
 const RESET_TOKEN_MS = 24 * 60 * 60 * 1000;
 
@@ -25,7 +28,7 @@ const ADMIN_SELECT = `SELECT u.id, u.email, u.name, u.status,
   (SELECT COUNT(*) FROM recipes r WHERE r.user_id = u.id) AS recipe_count
   FROM users u`;
 
-function toAdminUser(r: AdminRow): AdminUser {
+function toAdminUser(r: AdminRow, adminEmail: string): AdminUser {
   return {
     id: r.id,
     email: r.email,
@@ -34,6 +37,7 @@ function toAdminUser(r: AdminRow): AdminUser {
     hasPassword: r.has_password === 1,
     createdAt: r.created_at,
     recipeCount: r.recipe_count,
+    isAdmin: isAdmin({ email: r.email, status: r.status } as UserRow, adminEmail),
   };
 }
 
@@ -53,7 +57,7 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
                 CASE WHEN u.status = 'pending' THEN u.created_at END DESC,
                 u.name COLLATE NOCASE`,
     ).all<AdminRow>();
-    return c.json(results.map(toAdminUser));
+    return c.json(results.map((r) => toAdminUser(r, c.env.ADMIN_EMAIL)));
   });
 
   for (const action of ['approve', 'reject', 'block'] as const) {
@@ -75,9 +79,53 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
         ]);
       }
       const row = await db.prepare(`${ADMIN_SELECT} WHERE u.id = ?`).bind(id).first<AdminRow>();
-      return c.json(toAdminUser(row as AdminRow));
+      return c.json(toAdminUser(row as AdminRow, c.env.ADMIN_EMAIL));
     });
   }
+
+  app.delete('/api/admin/users/:id', async (c) => {
+    const db = c.env.DB;
+    const id = c.req.param('id');
+    if (id === c.get('user').id) return apiError(c, 'cannot_change_self', 400);
+    const target = await findUserById(db, id);
+    if (!target) return apiError(c, 'not_found', 404);
+    if (isAdmin(target, c.env.ADMIN_EMAIL)) return apiError(c, 'cannot_delete_admin', 409);
+
+    const { results } = await db
+      .prepare('SELECT photo, source_images FROM recipes WHERE user_id = ?')
+      .bind(id)
+      .all<{ photo: string | null; source_images: string }>();
+    const imageIds = new Set<string>();
+    for (const r of results) {
+      if (r.photo) imageIds.add(r.photo);
+      try {
+        const list: unknown = JSON.parse(r.source_images);
+        if (Array.isArray(list)) for (const v of list) if (typeof v === 'string') imageIds.add(v);
+      } catch {
+        // unreadable list: nothing to collect
+      }
+    }
+
+    // Explicit deletes in one batch; no reliance on ON DELETE CASCADE.
+    await db.batch([
+      db.prepare('DELETE FROM recipe_categories WHERE recipe_id IN (SELECT id FROM recipes WHERE user_id = ?)').bind(id),
+      db.prepare('DELETE FROM recipes WHERE user_id = ?').bind(id),
+      db.prepare('DELETE FROM categories WHERE user_id = ?').bind(id),
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
+      db.prepare('DELETE FROM reset_tokens WHERE user_id = ?').bind(id),
+      db.prepare('DELETE FROM extract_usage WHERE user_id = ?').bind(id),
+      db.prepare('DELETE FROM failed_logins WHERE email = ?').bind(target.email),
+      db.prepare('DELETE FROM users WHERE id = ?').bind(id),
+    ]);
+
+    // D1 is the source of truth; leftover KV files are harmless, so failures are only logged.
+    try {
+      await deleteImages(c.env.IMAGES, id, [...imageIds]);
+    } catch (err) {
+      console.error('account image cleanup failed', errorInfo(err));
+    }
+    return c.body(null, 204);
+  });
 
   app.post('/api/admin/users/:id/reset-link', async (c) => {
     const db = c.env.DB;

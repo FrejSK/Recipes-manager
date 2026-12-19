@@ -13,7 +13,7 @@ const admin = { ...baseMe, id: 'admin', name: 'Admin', isAdmin: true, pendingCou
 function u(over: Partial<AdminUser>): AdminUser {
   return {
     id: 'x', email: 'x@y.sk', name: 'X', status: 'approved', hasPassword: true,
-    createdAt: '2026-12-01T10:00:00.000Z', recipeCount: 0, ...over,
+    createdAt: '2026-12-01T10:00:00.000Z', recipeCount: 0, isAdmin: false, ...over,
   };
 }
 
@@ -38,7 +38,8 @@ afterEach(() => {
 const baseUsers = [
   u({ id: 'p1', name: 'Petra', email: 'petra@y.sk', status: 'pending' }),
   u({ id: 'p2', name: 'Gabo', email: 'gabo@y.sk', status: 'pending', hasPassword: false }),
-  u({ id: 'admin', name: 'Admin', email: 'a@b.sk', recipeCount: 1 }),
+  u({ id: 'admin', name: 'Admin', email: 'a@b.sk', recipeCount: 1, isAdmin: true }),
+  u({ id: 'adm2', name: 'Druhý', email: 'd@b.sk', isAdmin: true }),
   u({ id: 'a2', name: 'Anna', email: 'anna@y.sk', recipeCount: 3 }),
   u({ id: 'r1', name: 'Rado', email: 'rado@y.sk', status: 'rejected' }),
 ];
@@ -47,7 +48,7 @@ it('shows sections, pending first, no buttons on own row', async () => {
   mockFetch({ 'GET /api/me': () => jsonResponse(admin), 'GET /api/admin/users': () => jsonResponse(baseUsers) });
   renderUsers();
   expect(await screen.findByRole('heading', { name: 'Čakajú na schválenie (2)' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Schválení (2)' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Schválení (3)' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Zamietnutí a zablokovaní (1)' })).toBeInTheDocument();
   expect(screen.getAllByText('heslo – e-mail neoverený')).toHaveLength(2);
   expect(screen.getAllByText('Over si u človeka, že žiadosť poslal naozaj on.').length).toBeGreaterThan(0);
@@ -143,4 +144,57 @@ it('shows a load error when reloading the list fails and clears it after a succe
   const p2 = screen.getByText('Gabo', { selector: 'strong' }).closest('li')!;
   await user.click(within(p2).getByRole('button', { name: 'Zamietnuť' }));
   await waitFor(() => expect(screen.queryByText('Používateľov sa nepodarilo načítať.')).toBeNull());
+});
+
+const CONFIRM = 'Zmazať účet „Anna“ (anna@y.sk)? Zmažú sa aj všetky jeho recepty a fotky. Nedá sa to vrátiť.';
+
+it('delete button is missing on own row and on other admins', async () => {
+  mockFetch({ 'GET /api/me': () => jsonResponse(admin), 'GET /api/admin/users': () => jsonResponse(baseUsers) });
+  renderUsers();
+  await screen.findByText('Anna', { selector: 'strong' });
+  expect(screen.getAllByRole('button', { name: 'Zmazať účet' })).toHaveLength(4);
+  for (const name of ['Admin', 'Druhý']) {
+    const row = screen.getByText(name, { selector: 'strong' }).closest('li')!;
+    expect(within(row).queryByRole('button', { name: 'Zmazať účet' })).toBeNull();
+  }
+});
+
+it('cancelled confirmation sends nothing', async () => {
+  const del = vi.fn(() => new Response(null, { status: 204 }));
+  mockFetch({ 'GET /api/me': () => jsonResponse(admin), 'GET /api/admin/users': () => jsonResponse(baseUsers), 'DELETE /api/admin/users/a2': del });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const user = userEvent.setup();
+  renderUsers();
+  const row = (await screen.findByText('Anna', { selector: 'strong' })).closest('li')!;
+  await user.click(within(row).getByRole('button', { name: 'Zmazať účet' }));
+  expect(confirm).toHaveBeenCalledWith(CONFIRM);
+  expect(del).not.toHaveBeenCalled();
+  expect(screen.getByText('Anna', { selector: 'strong' })).toBeInTheDocument();
+});
+
+it('confirmed deletion removes the row', async () => {
+  const del = vi.fn(() => new Response(null, { status: 204 }));
+  mockFetch({ 'GET /api/me': () => jsonResponse(admin), 'GET /api/admin/users': () => jsonResponse(baseUsers), 'DELETE /api/admin/users/a2': del });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const user = userEvent.setup();
+  renderUsers();
+  const row = (await screen.findByText('Anna', { selector: 'strong' })).closest('li')!;
+  await user.click(within(row).getByRole('button', { name: 'Zmazať účet' }));
+  await waitFor(() => expect(screen.queryByText('Anna', { selector: 'strong' })).toBeNull());
+  expect(del).toHaveBeenCalledTimes(1);
+});
+
+it('failed deletion keeps the row and shows the mapped message', async () => {
+  mockFetch({
+    'GET /api/me': () => jsonResponse(admin),
+    'GET /api/admin/users': () => jsonResponse(baseUsers),
+    'DELETE /api/admin/users/a2': () => jsonResponse({ error: 'cannot_delete_admin' }, 409),
+  });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const user = userEvent.setup();
+  renderUsers();
+  const row = (await screen.findByText('Anna', { selector: 'strong' })).closest('li')!;
+  await user.click(within(row).getByRole('button', { name: 'Zmazať účet' }));
+  expect(await screen.findByText('Účet správcu sa nedá zmazať.')).toBeInTheDocument();
+  expect(screen.getByText('Anna', { selector: 'strong' })).toBeInTheDocument();
 });
