@@ -52,9 +52,9 @@ function renderImport(strict = false) {
   return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
-function renderAdd() {
+function renderAdd(entries: string[] = ['/pridat']) {
   return render(
-    <MemoryRouter initialEntries={['/pridat']}>
+    <MemoryRouter initialEntries={entries}>
       <Routes>
         <Route path="/pridat" element={<AddPage />} />
         <Route path="/citam" element={<p>Čítam</p>} />
@@ -179,6 +179,30 @@ it('AddPage link step is a focused single step with a way back', async () => {
   expect(screen.queryByText('Odkiaľ máš recept?')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Späť' }));
   expect(screen.getByText('Odkiaľ máš recept?')).toBeInTheDocument();
+});
+
+it('AddPage step comes from the URL and the phone back button returns to the options', async () => {
+  const user = userEvent.setup();
+  renderAdd(['/pridat', '/pridat?krok=text']);
+  expect(screen.getByLabelText('Text receptu')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Späť' }));
+  expect(screen.getByText('Odkiaľ máš recept?')).toBeInTheDocument();
+});
+
+it('AddPage opening a step pushes history, Späť goes back and focuses the opener', async () => {
+  const user = userEvent.setup();
+  renderAdd();
+  const opener = screen.getByRole('button', { name: /Z odkazu na stránku/ });
+  await user.click(opener);
+  expect(screen.getByLabelText('Odkaz')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Späť' }));
+  expect(screen.getByRole('button', { name: /Z odkazu na stránku/ })).toHaveFocus();
+});
+
+it('AddPage photo input is described by its hint', () => {
+  renderAdd();
+  const input = screen.getByLabelText('Z fotky alebo screenshotu');
+  expect(input).toHaveAccessibleDescription('Vyber jednu alebo viac fotiek z telefónu.');
 });
 
 it('AddPage passes picked images on', async () => {

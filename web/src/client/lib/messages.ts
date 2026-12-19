@@ -20,8 +20,8 @@ export function errorMessage(code: ImportErrorCode): string {
       return 'Priveľa obrázkov naraz. Vyber menej screenshotov.';
     case 'image_unreadable':
       return 'Obrázok sa nepodarilo načítať. Skús iný formát (JPG alebo PNG).';
-    case 'cannot_delete_admin':
-      return 'Účet správcu sa nedá zmazať.';
+    case 'cannot_change_admin':
+      return 'Účet správcu sa nedá meniť ani zmazať.';
     default:
       return GENERIC;
   }

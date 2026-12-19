@@ -57,7 +57,7 @@ async function counts(db: D1Database, userId: string, email: string) {
   const q = {
     recipes: 'SELECT COUNT(*) AS n FROM recipes WHERE user_id = ?',
     categories: 'SELECT COUNT(*) AS n FROM categories WHERE user_id = ?',
-    recipe_categories: 'SELECT COUNT(*) AS n FROM recipe_categories rc JOIN recipes r ON r.id = rc.recipe_id WHERE r.user_id = ?',
+    recipe_categories: 'SELECT COUNT(*) AS n FROM recipe_categories WHERE recipe_id IN (SELECT id FROM recipes WHERE user_id = ?)',
     sessions: 'SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?',
     reset_tokens: 'SELECT COUNT(*) AS n FROM reset_tokens WHERE user_id = ?',
     extract_usage: 'SELECT COUNT(*) AS n FROM extract_usage WHERE user_id = ?',
@@ -104,8 +104,29 @@ describe('DELETE /api/admin/users/:id', () => {
     const other = await signIn(env, { email: 'ADMIN2@example.com' });
     const r = await call(app, env, 'DELETE', `/api/admin/users/${other.user.id}`, { cookie: admin.cookie });
     expect(r.status).toBe(409);
-    expect(await r.json()).toEqual({ error: 'cannot_delete_admin' });
+    expect(await r.json()).toEqual({ error: 'cannot_change_admin' });
     expect(await findUserById(db, other.user.id)).not.toBeNull();
+  });
+
+  it('a listed admin cannot be blocked, rejected, reset or deleted, even when blocked or pending', async () => {
+    const { env, db, admin, app } = await setup();
+    for (const status of ['approved', 'blocked', 'pending'] as const) {
+      const other = await signIn(env, { email: `admin2${status === 'approved' ? '' : status}@example.com`, status });
+      env.ADMIN_EMAIL = 'admin@example.com, admin2@example.com, admin2blocked@example.com, admin2pending@example.com';
+      for (const [method, path] of [
+        ['POST', 'block'],
+        ['POST', 'reject'],
+        ['POST', 'reset-link'],
+        ['DELETE', ''],
+      ] as const) {
+        const url = `/api/admin/users/${other.user.id}${path ? `/${path}` : ''}`;
+        const r = await call(app, env, method, url, { cookie: admin.cookie });
+        expect(r.status).toBe(409);
+        expect(await r.json()).toEqual({ error: 'cannot_change_admin' });
+      }
+      const row = await findUserById(db, other.user.id);
+      expect(row?.status).toBe(status);
+    }
   });
 
   it('non-admin gets 403, unknown id 404, missing CSRF header is rejected', async () => {
@@ -118,7 +139,7 @@ describe('DELETE /api/admin/users/:id', () => {
     expect(r.status).toBe(404);
     expect(await r.json()).toEqual({ error: 'not_found' });
     const noCsrf = await call(app, env, 'DELETE', `/api/admin/users/${b.user.id}`, { cookie: admin.cookie, csrf: false });
-    expect(noCsrf.status).toBeGreaterThanOrEqual(400);
+    expect(noCsrf.status).toBe(403);
     expect(await findUserById(db, b.user.id)).not.toBeNull();
   });
 

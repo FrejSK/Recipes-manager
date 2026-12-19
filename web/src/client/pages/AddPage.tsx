@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { clearPendingDraft } from '../lib/draft-store';
 import { clearPendingImport, setPendingImport, type DraftSourceInput } from '../lib/import-store';
@@ -46,7 +46,19 @@ const icons: Record<'photo' | 'url' | 'text' | 'write', ReactNode> = {
   ),
 };
 
-function OptionBody({ id, icon, title, hint }: { id: string; icon: ReactNode; title: string; hint: string }) {
+function OptionBody({
+  id,
+  hintId,
+  icon,
+  title,
+  hint,
+}: {
+  id: string;
+  hintId?: string;
+  icon: ReactNode;
+  title: string;
+  hint: string;
+}) {
   return (
     <>
       <span className="add-option-icon">{icon}</span>
@@ -54,7 +66,9 @@ function OptionBody({ id, icon, title, hint }: { id: string; icon: ReactNode; ti
         <span className="add-option-title" id={id}>
           {title}
         </span>
-        <span className="add-option-hint">{hint}</span>
+        <span className="add-option-hint" id={hintId}>
+          {hint}
+        </span>
       </span>
     </>
   );
@@ -62,9 +76,33 @@ function OptionBody({ id, icon, title, hint }: { id: string; icon: ReactNode; ti
 
 export default function AddPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<Step>('choose');
+  const location = useLocation();
+  const [params] = useSearchParams();
+  // The step lives in the URL so the phone's back button returns to the four options.
+  const krok = params.get('krok');
+  const step: Step = krok === 'odkaz' ? 'url' : krok === 'text' ? 'text' : 'choose';
+  const urlBtn = useRef<HTMLButtonElement>(null);
+  const textBtn = useRef<HTMLButtonElement>(null);
+  const opened = useRef<Step | null>(null);
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
+
+  useEffect(() => {
+    if (step === 'choose' && opened.current) {
+      (opened.current === 'url' ? urlBtn : textBtn).current?.focus();
+      opened.current = null;
+    }
+  }, [step]);
+
+  const open = (to: Exclude<Step, 'choose'>) => {
+    opened.current = to;
+    navigate(to === 'url' ? '/pridat?krok=odkaz' : '/pridat?krok=text');
+  };
+
+  const goBack = () => {
+    if (location.key !== 'default') navigate(-1);
+    else navigate('/pridat', { replace: true });
+  };
 
   const start = (src: DraftSourceInput) => {
     setPendingImport(src);
@@ -84,7 +122,7 @@ export default function AddPage() {
 
   const back = (
     <p>
-      <button type="button" className="link-button" onClick={() => setStep('choose')}>
+      <button type="button" className="link-button" onClick={goBack}>
         Späť
       </button>
     </p>
@@ -157,6 +195,7 @@ export default function AddPage() {
           multiple
           className="visually-hidden"
           aria-labelledby="add-photo-title"
+          aria-describedby="add-photo-hint"
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
             e.target.value = '';
@@ -165,17 +204,18 @@ export default function AddPage() {
         />
         <OptionBody
           id="add-photo-title"
+          hintId="add-photo-hint"
           icon={icons.photo}
           title="Z fotky alebo screenshotu"
           hint="Vyber jednu alebo viac fotiek z telefónu."
         />
       </label>
 
-      <button type="button" className="add-option" onClick={() => setStep('url')}>
+      <button ref={urlBtn} type="button" className="add-option" onClick={() => open('url')}>
         <OptionBody id="add-url-title" icon={icons.url} title="Z odkazu na stránku" hint="Vložíš adresu stránky s receptom." />
       </button>
 
-      <button type="button" className="add-option" onClick={() => setStep('text')}>
+      <button ref={textBtn} type="button" className="add-option" onClick={() => open('text')}>
         <OptionBody id="add-text-title" icon={icons.text} title="Zo skopírovaného textu" hint="Vložíš text, ktorý máš skopírovaný." />
       </button>
 

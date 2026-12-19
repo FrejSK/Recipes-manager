@@ -61,12 +61,12 @@ export default function UserRow({ user, isSelf, onAction, onResetLink, onDelete 
               Schváliť
             </button>
           )}
-          {user.status === 'pending' && (
+          {user.status === 'pending' && !user.isAdmin && (
             <button type="button" className="danger" onClick={() => onAction('reject')}>
               Zamietnuť
             </button>
           )}
-          {user.status === 'approved' && (
+          {user.status === 'approved' && !user.isAdmin && (
             <>
               <button type="button" onClick={() => void showLink()}>
                 Odkaz na nové heslo

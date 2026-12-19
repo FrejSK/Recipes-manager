@@ -123,13 +123,15 @@ export async function approveUser(db: D1Database, user: UserRow, now: Date): Pro
   if (firstApproval) await seedDefaultCategories(db, user.id);
 }
 
-/** Admin = e-mail is in ADMIN_EMAIL (comma-separated list) AND the account is approved. */
+/** True when the e-mail is in ADMIN_EMAIL (comma-separated list), whatever the account status. */
+export function isListedAdminEmail(email: string, adminEmail: string): boolean {
+  const e = normalizeEmail(email);
+  return e !== '' && adminEmail.split(',').some((x) => normalizeEmail(x) === e);
+}
+
+/** Admin = e-mail is in ADMIN_EMAIL AND the account is approved. */
 export function isAdmin(user: UserRow, adminEmail: string): boolean {
-  if (user.status !== 'approved') return false;
-  return adminEmail
-    .split(',')
-    .map(normalizeEmail)
-    .some((e) => e !== '' && e === user.email);
+  return user.status === 'approved' && isListedAdminEmail(user.email, adminEmail);
 }
 
 export function toMe(user: UserRow, adminEmail: string, pendingCount: number): Me {

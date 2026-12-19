@@ -7,8 +7,7 @@ import { apiError } from '../http';
 import { requireAdmin } from '../middleware';
 import { deleteImages } from '../images';
 import { errorInfo } from '../extract/log';
-import type { UserRow } from '../users-repo';
-import { approveUser, findUserById, isAdmin } from '../users-repo';
+import { approveUser, findUserById, isListedAdminEmail } from '../users-repo';
 
 const RESET_TOKEN_MS = 24 * 60 * 60 * 1000;
 
@@ -37,7 +36,7 @@ function toAdminUser(r: AdminRow, adminEmail: string): AdminUser {
     hasPassword: r.has_password === 1,
     createdAt: r.created_at,
     recipeCount: r.recipe_count,
-    isAdmin: isAdmin({ email: r.email, status: r.status } as UserRow, adminEmail),
+    isAdmin: isListedAdminEmail(r.email, adminEmail),
   };
 }
 
@@ -67,6 +66,10 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
       if (id === c.get('user').id) return apiError(c, 'cannot_change_self', 400);
       const target = await findUserById(db, id);
       if (!target) return apiError(c, 'not_found', 404);
+      // A listed admin can be approved (first approval) but never blocked or rejected by another admin.
+      if (action !== 'approve' && isListedAdminEmail(target.email, c.env.ADMIN_EMAIL)) {
+        return apiError(c, 'cannot_change_admin', 409);
+      }
       const rule = TRANSITIONS[action];
       if (!rule.from.includes(target.status)) return apiError(c, 'invalid_transition', 409);
       if (action === 'approve') {
@@ -89,7 +92,7 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
     if (id === c.get('user').id) return apiError(c, 'cannot_change_self', 400);
     const target = await findUserById(db, id);
     if (!target) return apiError(c, 'not_found', 404);
-    if (isAdmin(target, c.env.ADMIN_EMAIL)) return apiError(c, 'cannot_delete_admin', 409);
+    if (isListedAdminEmail(target.email, c.env.ADMIN_EMAIL)) return apiError(c, 'cannot_change_admin', 409);
 
     const { results } = await db
       .prepare('SELECT photo, source_images FROM recipes WHERE user_id = ?')
@@ -122,7 +125,7 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
     try {
       await deleteImages(c.env.IMAGES, id, [...imageIds]);
     } catch (err) {
-      console.error('account image cleanup failed', errorInfo(err));
+      console.error('delete_user_images_failed', { ...errorInfo(err), userId: id, images: imageIds.size });
     }
     return c.body(null, 204);
   });
@@ -133,6 +136,7 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
     if (id === c.get('user').id) return apiError(c, 'cannot_change_self', 400);
     const target = await findUserById(db, id);
     if (!target) return apiError(c, 'not_found', 404);
+    if (isListedAdminEmail(target.email, c.env.ADMIN_EMAIL)) return apiError(c, 'cannot_change_admin', 409);
     if (target.status !== 'approved') return apiError(c, 'invalid_transition', 409);
     const token = randomToken();
     const expiresAt = new Date(c.get('deps').now().getTime() + RESET_TOKEN_MS).toISOString();

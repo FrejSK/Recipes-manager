@@ -54,10 +54,11 @@ export default function UsersPage() {
     try {
       await api<void>(`/api/admin/users/${u.id}`, { method: 'DELETE' });
     } catch (e) {
-      setError(e instanceof ApiError && e.code === 'cannot_delete_admin' ? errorMessage(e.code) : ACTION_ERROR);
+      setError(e instanceof ApiError && e.code === 'cannot_change_admin' ? errorMessage(e.code) : ACTION_ERROR);
       return;
     }
     setUsers((list) => list.filter((x) => x.id !== u.id));
+    await refresh();
   }
 
   const sections: { title: string; items: AdminUser[] }[] = [

@@ -159,6 +159,13 @@ it('delete button is missing on own row and on other admins', async () => {
   }
 });
 
+it('other listed admins have no block, reset-link or delete buttons', async () => {
+  mockFetch({ 'GET /api/me': () => jsonResponse(admin), 'GET /api/admin/users': () => jsonResponse(baseUsers) });
+  renderUsers();
+  const row = (await screen.findByText('Druhý', { selector: 'strong' })).closest('li')!;
+  expect(within(row).queryAllByRole('button')).toHaveLength(0);
+});
+
 it('cancelled confirmation sends nothing', async () => {
   const del = vi.fn(() => new Response(null, { status: 204 }));
   mockFetch({ 'GET /api/me': () => jsonResponse(admin), 'GET /api/admin/users': () => jsonResponse(baseUsers), 'DELETE /api/admin/users/a2': del });
@@ -188,13 +195,13 @@ it('failed deletion keeps the row and shows the mapped message', async () => {
   mockFetch({
     'GET /api/me': () => jsonResponse(admin),
     'GET /api/admin/users': () => jsonResponse(baseUsers),
-    'DELETE /api/admin/users/a2': () => jsonResponse({ error: 'cannot_delete_admin' }, 409),
+    'DELETE /api/admin/users/a2': () => jsonResponse({ error: 'cannot_change_admin' }, 409),
   });
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   const user = userEvent.setup();
   renderUsers();
   const row = (await screen.findByText('Anna', { selector: 'strong' })).closest('li')!;
   await user.click(within(row).getByRole('button', { name: 'Zmazať účet' }));
-  expect(await screen.findByText('Účet správcu sa nedá zmazať.')).toBeInTheDocument();
+  expect(await screen.findByText('Účet správcu sa nedá meniť ani zmazať.')).toBeInTheDocument();
   expect(screen.getByText('Anna', { selector: 'strong' })).toBeInTheDocument();
 });
