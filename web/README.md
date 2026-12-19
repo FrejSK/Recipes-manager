@@ -176,8 +176,10 @@ nové súbory v `web/migrations/` a znova sa spustí `db:migrate:remote`.
 
 ## Prvé prihlásenie správcu
 
-Práva správcu má iba účet, ktorého e-mail je `ADMIN_EMAIL` a ktorý je
-schválený. Registrácia na tento e-mail je bežná čakajúca žiadosť bez práv
+Práva správcu má iba účet, ktorého e-mail je v `ADMIN_EMAIL` a ktorý je
+schválený. `ADMIN_EMAIL` môže obsahovať aj viac e-mailov oddelených čiarkou
+(napr. `"a@gmail.com, b@gmail.com"`). Príkaz D1 nižšie je potrebný iba pre
+úplne prvého správcu; ďalších správcov schváliš v zozname Používatelia. Registrácia na tento e-mail je bežná čakajúca žiadosť bez práv
 správcu.
 
 1. Otvor nasadenú adresu a zaregistruj sa s e-mailom z `ADMIN_EMAIL` a heslom.
@@ -209,6 +211,15 @@ správcu.
 Ak sa s tvojím e-mailom zaregistroval niekto iný skôr, zmaž jeho riadok
 (`npx.cmd wrangler d1 execute recepty-web --remote --command "DELETE FROM users WHERE email = lower('tvoj@email')"`)
 a zaregistruj sa sám.
+
+## Mazanie účtov
+
+Správca môže v zozname Používatelia zmazať účet tlačidlom „Zmazať účet“
+(nie vlastný ani iného správcu). Je to nevratné: zmažú sa používateľ, jeho
+recepty, kategórie, sessions a všetky jeho fotky. Dáta v D1 sa zmažú najprv;
+fotky v KV potom, a ak KV zlyhá, ostanú len nepoužité súbory a chyba sa zapíše
+do logu. KV má v bezplatnom pláne 1 000 zmazaní za deň, takže mazanie účtu s
+veľa fotkami môže limit vyčerpať.
 
 ## Zmena správcu
 
