@@ -140,10 +140,20 @@ it('redirects to the add page without a pending import', async () => {
   expect(extractCalls()).toHaveLength(0);
 });
 
+it('AddPage shows the question and four options', () => {
+  renderAdd();
+  expect(screen.getByRole('heading', { name: 'Pridať recept' })).toBeInTheDocument();
+  expect(screen.getByText('Odkiaľ máš recept?')).toBeInTheDocument();
+  for (const t of ['Z odkazu na stránku', 'Zo skopírovaného textu', 'Napíšem sám']) {
+    expect(screen.getByRole('button', { name: new RegExp(t) })).toBeInTheDocument();
+  }
+  expect(screen.getByLabelText('Z fotky alebo screenshotu')).toHaveAttribute('type', 'file');
+});
+
 it('AddPage hands trimmed text over to /citam', async () => {
   const user = userEvent.setup();
   renderAdd();
-  await user.click(screen.getByRole('button', { name: 'Vložiť text' }));
+  await user.click(screen.getByRole('button', { name: /Zo skopírovaného textu/ }));
   await user.type(screen.getByLabelText('Text receptu'), ' Palacinky ');
   await user.click(screen.getByRole('button', { name: 'Načítať recept' }));
   expect(await screen.findByText('Čítam')).toBeInTheDocument();
@@ -153,28 +163,39 @@ it('AddPage hands trimmed text over to /citam', async () => {
 it('AddPage adds https:// to a typed link', async () => {
   const user = userEvent.setup();
   renderAdd();
-  await user.click(screen.getByRole('button', { name: 'Vložiť odkaz' }));
+  await user.click(screen.getByRole('button', { name: /Z odkazu na stránku/ }));
   await user.type(screen.getByLabelText('Odkaz'), 'www.recept.sk/gulas');
   await user.click(screen.getByRole('button', { name: 'Načítať recept' }));
   await screen.findByText('Čítam');
   expect(peekPendingImport()).toEqual({ kind: 'url', url: 'https://www.recept.sk/gulas' });
 });
 
+it('AddPage link step is a focused single step with a way back', async () => {
+  const user = userEvent.setup();
+  renderAdd();
+  await user.click(screen.getByRole('button', { name: /Z odkazu na stránku/ }));
+  expect(screen.getByLabelText('Odkaz')).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Načítať recept' })).toBeDisabled();
+  expect(screen.queryByText('Odkiaľ máš recept?')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Späť' }));
+  expect(screen.getByText('Odkiaľ máš recept?')).toBeInTheDocument();
+});
+
 it('AddPage passes picked images on', async () => {
   const user = userEvent.setup();
   renderAdd();
   const file = new File(['x'], 'a.png', { type: 'image/png' });
-  await user.upload(screen.getByLabelText('Obrázky / screenshoty'), file);
+  await user.upload(screen.getByLabelText('Z fotky alebo screenshotu'), file);
   await screen.findByText('Čítam');
   expect(peekPendingImport()).toEqual({ kind: 'images', files: [file] });
 });
 
-it('AddPage "Vyplniť ručne" clears stale draft and import', async () => {
+it('AddPage "Napíšem sám" clears stale draft and import', async () => {
   const user = userEvent.setup();
   setPendingDraft({ ...emptyDraft(), title: 'Starý' });
   setPendingImport({ kind: 'text', text: 'x' });
   renderAdd();
-  await user.click(screen.getByRole('button', { name: 'Vyplniť ručne' }));
+  await user.click(screen.getByRole('button', { name: /Napíšem sám/ }));
   expect(await screen.findByText('Formulár')).toBeInTheDocument();
   expect(peekPendingDraft()).toBeNull();
   expect(peekPendingImport()).toBeNull();
