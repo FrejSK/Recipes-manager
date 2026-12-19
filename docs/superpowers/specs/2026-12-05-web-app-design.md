@@ -353,3 +353,24 @@ v stĺpci rozumnej šírky.
 - Testy: hlavne prihlasovanie a session, prepojenie Google s účtom s heslom,
   prechody stavov účtu, oddelenie dát medzi používateľmi (nikto nevidí cudzí
   recept ani obrázok), limit importov a admin API dostupné iba adminovi.
+
+## Zmena 2026-12-19: viac správcov, mazanie účtov, jasnejšie pridanie receptu
+
+- **Viac správcov:** `ADMIN_EMAIL` môže obsahovať viac e-mailov oddelených
+  čiarkou (napr. `"a@gmail.com, b@gmail.com"`). Správca je schválený účet,
+  ktorého e-mail je v zozname. Druhého správcu stačí schváliť v správe
+  používateľov (príkaz D1 je potrebný iba pre úplne prvého správcu).
+- **Mazanie účtu správcom:** v správe používateľov tlačidlo „Zmazať účet“.
+  Potvrdenie: „Zmazať účet „{meno}“ ({e-mail})? Zmažú sa aj všetky jeho
+  recepty a fotky. Nedá sa to vrátiť.“ Zmaže používateľa, jeho sessions,
+  odkazy na nové heslo, recepty, kategórie, počítadlá importov, záznamy
+  neúspešných prihlásení a jeho fotky v KV. Nedá sa zmazať vlastný účet ani
+  účet iného správcu. Najprv sa zmažú dáta v D1, potom fotky v KV (ak KV
+  zlyhá, napr. denný limit 1 000 zmazaní, ostanú len nepoužité súbory a
+  chyba sa zapíše do logu).
+- **Pridať recept:** otázka „Odkiaľ máš recept?“ a pod ňou štyri veľké
+  tlačidlá cez celú šírku, každé s ikonou, nadpisom a jednou vetou:
+  „Z fotky alebo screenshotu“ (hneď otvorí výber obrázkov), „Z odkazu na
+  stránku“, „Zo skopírovaného textu“ (oba otvoria samostatný krok s jedným
+  poľom, tlačidlom „Načítať recept“ a odkazom „Späť“), „Napíšem sám“
+  (prázdny formulár).
