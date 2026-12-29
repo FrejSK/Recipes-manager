@@ -2,11 +2,11 @@ import {
   mapCategoryNames,
   type Category,
   type ExtractResponse,
-  type Recipe,
   type RecipeInput,
 } from '@recipes/core';
 
-import type { ImagePayload, RecipePayload } from '../../shared/api-types';
+import type { ImagePayload, RecipePayload, WebRecipe } from '../../shared/api-types';
+import type { ServingsUnit } from '../../shared/servings';
 
 export type ImageRef =
   | { kind: 'stored'; id: string }
@@ -14,6 +14,7 @@ export type ImageRef =
   | { kind: 'remote'; url: string };
 
 export type RecipeDraft = Omit<RecipeInput, 'photo' | 'sourceImages'> & {
+  servingsUnit: ServingsUnit | null;
   photo: ImageRef | null;
   sourceImages: ImageRef[];
 };
@@ -27,6 +28,7 @@ export function emptyDraft(): RecipeDraft {
   return {
     title: '',
     servings: null,
+    servingsUnit: null,
     prepMinutes: null,
     cookMinutes: null,
     totalMinutes: null,
@@ -48,6 +50,7 @@ export function extractedToDraft(res: ExtractResponse, categories: Category[], s
   return {
     title: r.title,
     servings: r.servings,
+    servingsUnit: null,
     prepMinutes: r.prepMinutes,
     cookMinutes: r.cookMinutes,
     totalMinutes: r.totalMinutes,
@@ -62,7 +65,7 @@ export function extractedToDraft(res: ExtractResponse, categories: Category[], s
   };
 }
 
-export function recipeToDraft(r: Recipe): RecipeDraft {
+export function recipeToDraft(r: WebRecipe): RecipeDraft {
   const { id: _id, createdAt: _c, updatedAt: _u, photo, sourceImages, ...rest } = r;
   return {
     ...rest,

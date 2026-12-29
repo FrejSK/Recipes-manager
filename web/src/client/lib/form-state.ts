@@ -1,5 +1,6 @@
 import type { UnitCode } from '@recipes/core';
 
+import type { ServingsUnit } from '../../shared/servings';
 import type { ImageRef, RecipeDraft } from './draft';
 import { parseAmount, parseInteger } from './parse-amount';
 
@@ -17,6 +18,7 @@ export type FormStep = { key: string; text: string };
 export type FormState = {
   title: string;
   servings: string;
+  servingsUnit: ServingsUnit | null;
   prepMinutes: string;
   cookMinutes: string;
   totalMinutes: string;
@@ -48,6 +50,7 @@ export function toFormState(d: RecipeDraft): FormState {
   return {
     title: d.title,
     servings: numText(d.servings),
+    servingsUnit: d.servingsUnit,
     prepMinutes: numText(d.prepMinutes),
     cookMinutes: numText(d.cookMinutes),
     totalMinutes: numText(d.totalMinutes),
@@ -89,7 +92,9 @@ export function fromFormState(f: FormState, base: RecipeDraft): RecipeDraft {
   return {
     ...base,
     title: f.title.trim(),
-    servings: parseInteger(f.servings),
+    // Choosing just "plech" without a number means one of them.
+    servings: parseInteger(f.servings) ?? (f.servingsUnit ? 1 : null),
+    servingsUnit: f.servingsUnit,
     prepMinutes: parseInteger(f.prepMinutes),
     cookMinutes: parseInteger(f.cookMinutes),
     totalMinutes: parseInteger(f.totalMinutes),

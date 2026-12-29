@@ -1,4 +1,4 @@
-import type { Category, ExtractResponse, Recipe } from '@recipes/core';
+import type { Category, ExtractResponse } from '@recipes/core';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,6 +10,7 @@ import {
   type RecipeDraft,
 } from '../../src/client/lib/draft';
 import { clearPendingDraft, peekPendingDraft, setPendingDraft } from '../../src/client/lib/draft-store';
+import type { WebRecipe } from '../../src/shared/api-types';
 import { fromFormState, newGroup, newIngredient, newStep, toFormState } from '../../src/client/lib/form-state';
 import { parseAmount, parseInteger } from '../../src/client/lib/parse-amount';
 
@@ -91,7 +92,7 @@ describe('draft helpers', () => {
   });
 
   it('recipeToDraft turns image ids into stored refs', () => {
-    const r: Recipe = {
+    const r: WebRecipe = {
       ...emptyDraft(), title: 'X', id: 'r1', createdAt: '', updatedAt: '', photo: 'p1', sourceImages: ['s1'],
     };
     const d = recipeToDraft(r);

@@ -1351,3 +1351,45 @@ button.chip.chip-new {
 .chip-input .icon-button {
   flex: none;
 }
+
+/* ---------- Images shared from another app ---------- */
+.shared-preview {
+  display: flex;
+  margin-bottom: 16px;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.shared-preview img {
+  max-width: 100%;
+  height: 220px;
+  object-fit: contain;
+  border-radius: var(--radius-control);
+}
+
+.shared-new {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.shared-recipes {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+
+.shared-recipes button {
+  justify-content: flex-start;
+  width: 100%;
+  margin-bottom: 8px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}
+
+.shared-recipes button:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}

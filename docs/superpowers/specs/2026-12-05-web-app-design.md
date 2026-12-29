@@ -374,3 +374,21 @@ v stĺpci rozumnej šírky.
   stránku“, „Zo skopírovaného textu“ (oba otvoria samostatný krok s jedným
   poľom, tlačidlom „Načítať recept“ a odkazom „Späť“), „Napíšem sám“
   (prázdny formulár).
+
+## Zmena 2026-12-29: druh porcie a zdieľanie obrázkov z telefónu
+
+- **Druh porcie:** recept má popri počte porcií aj ich druh (tanier, miska,
+  hrnček, pohár, plech, tortová forma, kus; prázdne = bežná porcia). Detail
+  receptu ukazuje napr. „2 plechy“ a pri zmene počtu skloňuje. Druh bez
+  zadaného počtu znamená 1. Stĺpec `recipes.servings_unit` (migrácia 0002),
+  kódy sú v `web/src/shared/servings.ts`. Typ v `core/` sa nemení, AI import
+  druh porcie nevypĺňa.
+- **Zdieľanie obrázkov:** nainštalovaný web je v Androide cieľom zdieľania
+  obrázkov (`share_target` v manifeste). Service worker `web/public/sw.js`
+  prevezme `POST /zdielat`, obrázky odloží do Cache Storage v zariadení a
+  otvorí `/zdielane`. Tam sa vyberie: „Prečítať recept“ (AI import) alebo pri
+  jednom obrázku „Použiť ako fotku jedla“ (nový alebo existujúci recept, uloží
+  sa až tlačidlom Uložiť). Neprihlásený sa najprv prihlási. Service worker nič
+  iné nerobí, stránky ani API neukladá.
+- **Obmedzenie:** iPhone (Safari) cieľ zdieľania pre webové aplikácie
+  nepodporuje.

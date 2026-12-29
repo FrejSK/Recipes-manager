@@ -1,9 +1,11 @@
-import type { Recipe } from '@recipes/core';
+import type { WebRecipe } from '../shared/api-types';
+import { toServingsUnit } from '../shared/servings';
 
 type Row = {
   id: string;
   title: string;
   servings: number | null;
+  servings_unit: string | null;
   prep_minutes: number | null;
   cook_minutes: number | null;
   total_minutes: number | null;
@@ -18,7 +20,7 @@ type Row = {
   updated_at: string;
 };
 
-const COLUMNS = `id, title, servings, prep_minutes, cook_minutes, total_minutes, ingredient_groups,
+const COLUMNS = `id, title, servings, servings_unit, prep_minutes, cook_minutes, total_minutes, ingredient_groups,
   steps, notes, photo, source_images, source_url, source_text, created_at, updated_at`;
 
 async function categoryMap(
@@ -42,11 +44,12 @@ async function categoryMap(
   return map;
 }
 
-function toRecipe(row: Row, categoryIds: string[]): Recipe {
+function toRecipe(row: Row, categoryIds: string[]): WebRecipe {
   return {
     id: row.id,
     title: row.title,
     servings: row.servings,
+    servingsUnit: toServingsUnit(row.servings_unit),
     prepMinutes: row.prep_minutes,
     cookMinutes: row.cook_minutes,
     totalMinutes: row.total_minutes,
@@ -63,7 +66,7 @@ function toRecipe(row: Row, categoryIds: string[]): Recipe {
   };
 }
 
-export async function listRecipes(db: D1Database, userId: string): Promise<Recipe[]> {
+export async function listRecipes(db: D1Database, userId: string): Promise<WebRecipe[]> {
   const { results } = await db
     .prepare(`SELECT ${COLUMNS} FROM recipes WHERE user_id = ? ORDER BY created_at DESC, id`)
     .bind(userId)
@@ -72,7 +75,7 @@ export async function listRecipes(db: D1Database, userId: string): Promise<Recip
   return results.map((row) => toRecipe(row, cats.get(row.id) ?? []));
 }
 
-export async function getRecipe(db: D1Database, userId: string, id: string): Promise<Recipe | null> {
+export async function getRecipe(db: D1Database, userId: string, id: string): Promise<WebRecipe | null> {
   const row = await db
     .prepare(`SELECT ${COLUMNS} FROM recipes WHERE id = ? AND user_id = ?`)
     .bind(id, userId)
@@ -96,17 +99,17 @@ export async function ownedCategoryIds(db: D1Database, userId: string, ids: stri
 }
 
 /** Inserts the recipe; categoryIds not owned by the user are dropped. Returns the stored recipe. */
-export async function insertRecipe(db: D1Database, userId: string, r: Recipe): Promise<Recipe> {
+export async function insertRecipe(db: D1Database, userId: string, r: WebRecipe): Promise<WebRecipe> {
   const categoryIds = await ownedCategoryIds(db, userId, r.categoryIds);
   await db.batch([
     db
       .prepare(
-        `INSERT INTO recipes (id, user_id, title, servings, prep_minutes, cook_minutes, total_minutes,
+        `INSERT INTO recipes (id, user_id, title, servings, servings_unit, prep_minutes, cook_minutes, total_minutes,
           ingredient_groups, steps, notes, photo, source_images, source_url, source_text, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
-        r.id, userId, r.title, r.servings, r.prepMinutes, r.cookMinutes, r.totalMinutes,
+        r.id, userId, r.title, r.servings, r.servingsUnit, r.prepMinutes, r.cookMinutes, r.totalMinutes,
         JSON.stringify(r.ingredientGroups), JSON.stringify(r.steps), r.notes, r.photo,
         JSON.stringify(r.sourceImages), r.sourceUrl, r.sourceText, r.createdAt, r.updatedAt,
       ),
@@ -120,17 +123,17 @@ export async function insertRecipe(db: D1Database, userId: string, r: Recipe): P
 }
 
 /** Returns null when the recipe does not exist for this user. createdAt is never changed. */
-export async function updateRecipe(db: D1Database, userId: string, r: Recipe): Promise<Recipe | null> {
+export async function updateRecipe(db: D1Database, userId: string, r: WebRecipe): Promise<WebRecipe | null> {
   const categoryIds = await ownedCategoryIds(db, userId, r.categoryIds);
   const results = await db.batch([
     db
       .prepare(
-        `UPDATE recipes SET title = ?, servings = ?, prep_minutes = ?, cook_minutes = ?, total_minutes = ?,
+        `UPDATE recipes SET title = ?, servings = ?, servings_unit = ?, prep_minutes = ?, cook_minutes = ?, total_minutes = ?,
           ingredient_groups = ?, steps = ?, notes = ?, photo = ?, source_images = ?, source_url = ?,
           source_text = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
       )
       .bind(
-        r.title, r.servings, r.prepMinutes, r.cookMinutes, r.totalMinutes,
+        r.title, r.servings, r.servingsUnit, r.prepMinutes, r.cookMinutes, r.totalMinutes,
         JSON.stringify(r.ingredientGroups), JSON.stringify(r.steps), r.notes, r.photo,
         JSON.stringify(r.sourceImages), r.sourceUrl, r.sourceText, r.updatedAt, r.id, userId,
       ),
@@ -152,7 +155,7 @@ export async function updateRecipe(db: D1Database, userId: string, r: Recipe): P
 }
 
 /** Deletes the recipe and returns it (so the caller can remove its images), or null. */
-export async function deleteRecipe(db: D1Database, userId: string, id: string): Promise<Recipe | null> {
+export async function deleteRecipe(db: D1Database, userId: string, id: string): Promise<WebRecipe | null> {
   const existing = await getRecipe(db, userId, id);
   if (!existing) return null;
   await db.prepare('DELETE FROM recipes WHERE id = ? AND user_id = ?').bind(id, userId).run();

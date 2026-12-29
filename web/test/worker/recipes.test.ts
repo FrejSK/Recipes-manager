@@ -59,6 +59,24 @@ function imageKeys(kv: FakeKV): string[] {
 }
 
 describe('recipes API', () => {
+  it('stores, changes and clears what a portion is; rejects unknown kinds', async () => {
+    const { env } = makeEnv();
+    const app = createApp();
+    const u = await signIn(env);
+    const res = await save(app, env, u.cookie, { ...base, servingsUnit: 'tray' });
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    const read = async () =>
+      ((await (await call(app, env, 'GET', `/api/recipes/${id}`, { cookie: u.cookie })).json()) as { servingsUnit: unknown }).servingsUnit;
+    expect(await read()).toBe('tray');
+    await save(app, env, u.cookie, { ...base, servingsUnit: 'cup' }, {}, 'PUT', `/api/recipes/${id}`);
+    expect(await read()).toBe('cup');
+    // A client that does not know the field yet.
+    expect((await save(app, env, u.cookie, base, {}, 'PUT', `/api/recipes/${id}`)).status).toBe(200);
+    expect(await read()).toBeNull();
+    expect((await save(app, env, u.cookie, { ...base, servingsUnit: 'bucket' })).status).toBe(400);
+  });
+
   it('stores a photo and two screenshots and serves identical bytes', async () => {
     const { env, kv } = makeEnv();
     const app = createApp();

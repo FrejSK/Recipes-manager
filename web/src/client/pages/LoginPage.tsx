@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import type { Me } from '../../shared/api-types';
 import { api, ApiError } from '../api';
 import { useMe } from '../auth';
+import { SHARED_PATH } from '../lib/shared-images';
 
 const ERROR_TEXTS: Record<string, string> = {
   invalid_credentials: 'Nesprávny e-mail alebo heslo.',
@@ -18,6 +19,7 @@ const GENERIC_ERROR = 'Niečo sa pokazilo. Skús to znova.';
 export default function LoginPage() {
   const { me, refresh } = useMe();
   const navigate = useNavigate();
+  const home = (useLocation().state as { shared?: boolean } | null)?.shared === true ? SHARED_PATH : '/';
   const [registering, setRegistering] = useState(false);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -25,7 +27,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (me && me.status === 'approved') return <Navigate to="/" replace />;
+  if (me && me.status === 'approved') return <Navigate to={home} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -38,7 +40,7 @@ export default function LoginPage() {
         await api<Me>('/api/auth/login', { method: 'POST', json: { email, password } });
       }
       await refresh();
-      navigate('/');
+      navigate(home);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
       setError((code && ERROR_TEXTS[code]) || GENERIC_ERROR);

@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import type { Me } from '../shared/api-types';
 import { api, ApiError } from './api';
+import { SHARED_PATH } from './lib/shared-images';
 import StatusPage from './pages/StatusPage';
 
 type AuthValue = {
@@ -59,7 +60,9 @@ export function useMe(): AuthValue {
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const { me } = useMe();
-  if (!me) return <Navigate to="/prihlasenie" replace />;
+  const { pathname } = useLocation();
+  // A shared image waits for the user to log in; everything else starts from the recipe list.
+  if (!me) return <Navigate to="/prihlasenie" replace state={pathname === SHARED_PATH ? { shared: true } : null} />;
   if (me.status !== 'approved') return <StatusPage me={me} />;
   return <>{children}</>;
 }

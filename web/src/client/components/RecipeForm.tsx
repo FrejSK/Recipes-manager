@@ -1,6 +1,7 @@
 import type { Category } from '@recipes/core';
 import { useState } from 'react';
 
+import { SERVINGS_UNITS, servingsUnitLabel, toServingsUnit } from '../../shared/servings';
 import { ApiError } from '../api';
 import { fileRef, validateDraft, type ImageRef, type RecipeDraft } from '../lib/draft';
 import { fromFormState, toFormState, type FormState } from '../lib/form-state';
@@ -19,8 +20,7 @@ type Props = {
   originals?: ImageRef[];
 };
 
-const NUMBER_FIELDS = [
-  ['servings', 'Porcie'],
+const TIME_FIELDS = [
   ['prepMinutes', 'Čas prípravy (min)'],
   ['cookMinutes', 'Čas varenia (min)'],
   ['totalMinutes', 'Celkový čas (min)'],
@@ -90,7 +90,22 @@ export default function RecipeForm({ initial, categories, onSave, originals }: P
       </label>
 
       <div className="numbers">
-        {NUMBER_FIELDS.map(([key, label]) => (
+        <label>
+          Porcie
+          <input inputMode="decimal" value={f.servings} onChange={(e) => set('servings', e.target.value)} />
+        </label>
+        <label>
+          Druh porcie
+          <select value={f.servingsUnit ?? ''} onChange={(e) => set('servingsUnit', toServingsUnit(e.target.value))}>
+            <option value="">porcia</option>
+            {SERVINGS_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {servingsUnitLabel(u)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {TIME_FIELDS.map(([key, label]) => (
           <label key={key}>
             {label}
             <input inputMode="decimal" value={f[key]} onChange={(e) => set(key, e.target.value)} />

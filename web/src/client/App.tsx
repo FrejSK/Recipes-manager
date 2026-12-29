@@ -10,6 +10,7 @@ import RecipeDetailPage from './pages/RecipeDetailPage';
 import RecipeEditorPage from './pages/RecipeEditorPage';
 import RecipeListPage from './pages/RecipeListPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import SharedPage from './pages/SharedPage';
 import UsersPage from './pages/UsersPage';
 
 function AdminOnly({ children }: { children: React.ReactNode }) {
@@ -35,6 +36,7 @@ export function AppRoutes() {
         <Route path="/novy" element={<RecipeEditorPage />} />
         <Route path="/pridat" element={<AddPage />} />
         <Route path="/citam" element={<ImportPage />} />
+        <Route path="/zdielane" element={<SharedPage />} />
         <Route path="/kategorie" element={<Navigate to="/" replace />} />
         <Route path="/ucet" element={<AccountPage />} />
         <Route

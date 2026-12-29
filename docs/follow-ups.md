@@ -87,6 +87,8 @@ Automatická lokálna skúška (health, registrácia, `/api/me`, SPA) už prebeh
 - [ ] Druhý správca: do `ADMIN_EMAIL` pridaj ďalší e-mail oddelený čiarkou, nasaď, druhý účet schváľ v Používatelia; po novom prihlásení má v menu Používatelia a pri správcoch nie je „Zmazať účet“.
 - [ ] Zmazanie účtu: v Používatelia zmaž testovací účet s receptom a fotkou; potvrdenie obsahuje meno a e-mail, riadok zmizne, prihlásenie tým účtom už nejde a fotka sa nenačíta.
 - [ ] Pridať recept: štyri veľké tlačidlá (fotka sa hneď otvorí na výber, odkaz a text majú samostatný krok so „Späť“, „Napíšem sám“ otvorí prázdny formulár); skús aj na mobile a klávesnicou (Tab, Enter).
+- [ ] Druh porcie: v recepte nastav „plech“, detail ukazuje „1 plech“ a po „+“ „2 plechy“; starý recept ukazuje „Porcie:“ ako predtým.
+- [ ] Zdieľanie (Android, nainštalovaný web): vo Fotkách zdieľaj obrázok do Recepty; skús „Prečítať recept“ aj „Použiť ako fotku jedla“.
 - [ ] Nahrávanie obrázkov v skutočnom prehliadači: malé PNG, veľká fotka z mobilu (viac ako 5 MB pôvodne; po zmenšení sa musí uložiť) a súbor HEIC (iPhone). Over, že každý sa zobrazí a pri HEIC buď prebehne konverzia, alebo je zrozumiteľná chyba.
 - [ ] Rozloženie na mobilnej šírke aj na počítači (jeden stĺpec, max. 720 px).
 - [ ] Po nasadení: sledovanie KV zápisov (1 000 za deň) a CPU v dashboarde.

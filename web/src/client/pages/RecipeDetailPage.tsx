@@ -1,7 +1,9 @@
-import { formatIngredient, type Category, type Recipe } from '@recipes/core';
+import { formatIngredient, type Category } from '@recipes/core';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
+import type { WebRecipe } from '../../shared/api-types';
+import { servingsUnitLabel } from '../../shared/servings';
 import { api, ApiError } from '../api';
 import { formatDuration } from '../lib/format-duration';
 import { useWakeLock } from '../lib/wake-lock';
@@ -10,7 +12,7 @@ type State =
   | { kind: 'loading' }
   | { kind: 'missing' }
   | { kind: 'error' }
-  | { kind: 'ready'; recipe: Recipe; categories: Category[] };
+  | { kind: 'ready'; recipe: WebRecipe; categories: Category[] };
 
 export default function RecipeDetailPage() {
   const { id = '' } = useParams();
@@ -26,7 +28,7 @@ export default function RecipeDetailPage() {
   useEffect(() => {
     let cancelled = false;
     setState({ kind: 'loading' });
-    Promise.all([api<Recipe>(`/api/recipes/${id}`), api<Category[]>('/api/categories')])
+    Promise.all([api<WebRecipe>(`/api/recipes/${id}`), api<Category[]>('/api/categories')])
       .then(([recipe, categories]) => {
         if (cancelled) return;
         setPortions(recipe.servings ?? 1);
@@ -119,7 +121,7 @@ export default function RecipeDetailPage() {
           <h2>Suroviny</h2>
           {recipe.servings !== null ? (
             <div className="portions">
-              <span>Porcie:</span>
+              {recipe.servingsUnit ? null : <span>Porcie:</span>}
               <button
                 type="button"
                 aria-label="Menej porcií"
@@ -129,7 +131,7 @@ export default function RecipeDetailPage() {
                 −
               </button>
               <span className="portions-value" data-testid="portions" aria-live="polite">
-                {portions}
+                {recipe.servingsUnit ? `${portions} ${servingsUnitLabel(recipe.servingsUnit, portions)}` : portions}
               </span>
               <button type="button" aria-label="Viac porcií" onClick={() => setPortions((p) => p + 1)}>
                 +

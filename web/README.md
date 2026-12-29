@@ -230,6 +230,14 @@ lebo e-maily sa neoverujú. Účet nového správcu musí byť schválený: star
 Používatelia, alebo ho schváliš rovnakým príkazom ako v Prvom prihlásení
 správcu. Starý účet o práva správcu príde hneď po nasadení.
 
+## Zdieľanie obrázkov z telefónu (Android)
+
+Web sa dá vybrať v systémovej ponuke Zdieľať, keď je nainštalovaný: v Chrome
+otvor web, ponuka, *Inštalovať aplikáciu* (nie iba skratka na ploche). Potom vo
+Fotkách zdieľaj obrázok do aplikácie Recepty. Kto mal web nainštalovaný už
+predtým, nech ho odinštaluje a nainštaluje znova, inak sa zmena manifestu
+prejaví až neskôr. Na iPhone to nejde, Safari túto funkciu nepodporuje.
+
 ## Sledovanie limitov
 
 Bezplatný plán má tieto limity; pozri ich občas v dashboarde Cloudflare

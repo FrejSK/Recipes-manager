@@ -1,8 +1,9 @@
-import { IngredientGroupSchema, type Recipe } from '@recipes/core';
+import { IngredientGroupSchema } from '@recipes/core';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 
-import type { ImagePayload } from '../../shared/api-types';
+import type { ImagePayload, WebRecipe } from '../../shared/api-types';
+import { SERVINGS_UNITS } from '../../shared/servings';
 import type { AppEnv } from '../env';
 import { apiError } from '../http';
 import {
@@ -58,6 +59,8 @@ const BoundedIngredientGroupSchema = z.object({
 const RecipePayloadSchema = z.object({
   title: z.string().trim().min(1).max(200),
   servings: minutes,
+  // Optional: a page opened before this field existed does not send it.
+  servingsUnit: z.enum(SERVINGS_UNITS).nullable().default(null),
   prepMinutes: minutes,
   cookMinutes: minutes,
   totalMinutes: minutes,
@@ -171,7 +174,7 @@ function buildRecipe(
   images: Resolved,
   createdAt: string,
   updatedAt: string,
-): Recipe {
+): WebRecipe {
   const { photo: _photo, sourceImages: _sources, ...rest } = payload;
   return { ...rest, id, photo: images.photo, sourceImages: images.sourceImages, createdAt, updatedAt };
 }
@@ -185,7 +188,7 @@ async function cleanupImages(c: Context<AppEnv>, ids: string[]): Promise<void> {
   }
 }
 
-const imageIds = (r: Recipe) => [...(r.photo ? [r.photo] : []), ...r.sourceImages];
+const imageIds = (r: WebRecipe) => [...(r.photo ? [r.photo] : []), ...r.sourceImages];
 
 export function registerRecipeRoutes(app: Hono<AppEnv>): void {
   app.get('/api/recipes', requireApproved, async (c) =>
@@ -232,7 +235,7 @@ export function registerRecipeRoutes(app: Hono<AppEnv>): void {
       old.createdAt,
       c.get('deps').now().toISOString(),
     );
-    let saved: Recipe | null;
+    let saved: WebRecipe | null;
     try {
       saved = await updateRecipe(c.env.DB, userId, recipe);
     } catch (err) {
